@@ -53,13 +53,13 @@ def check() -> dict:
     except urllib.error.HTTPError as exc:
         return {
             "ok": False, "current": current, "latest": "", "newer": False,
-            "published": "", "url": RELEASES_URL,
+            "published": "", "url": RELEASES_URL, "zip_url": "",
             "error": f"استجابة GitHub: HTTP {exc.code}",
         }
     except Exception as exc:
         return {
             "ok": False, "current": current, "latest": "", "newer": False,
-            "published": "", "url": RELEASES_URL,
+            "published": "", "url": RELEASES_URL, "zip_url": "",
             "error": f"تعذّر الاتصال بـ GitHub: {exc}",
         }
 
@@ -74,8 +74,31 @@ def check() -> dict:
         "newer": newer,
         "published": published,
         "url": str(data.get("html_url") or RELEASES_URL),
+        "zip_url": str(data.get("zipball_url") or ""),
         "error": None,
     }
 
 
-__all__ = ["current_version", "version_tuple", "check", "RELEASES_URL"]
+def download(zip_url, target_path, on_progress=None):
+    """تنزيل ملف الإصدار المضغوط مع إمكانية تحديث شريط/حالة التقدم."""
+    request = urllib.request.Request(zip_url, headers={
+        "User-Agent": "Jozoor-Updater",
+    })
+    with urllib.request.urlopen(request, timeout=90) as response:
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        with open(target_path, "wb") as handle:
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                done += len(chunk)
+                if on_progress is not None:
+                    on_progress(done, total)
+    return target_path
+
+
+__all__ = [
+    "current_version", "version_tuple", "check", "download", "RELEASES_URL",
+]

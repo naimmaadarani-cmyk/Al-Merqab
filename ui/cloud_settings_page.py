@@ -579,8 +579,16 @@ class CloudSettingsPage(QWidget):
         apply_local_style(self.download_update_btn, button_qss(
             COLORS["success"], COLORS["success_hover"],
             COLORS["success_pressed"], padding="9px 18px"))
+        self.install_update_btn = QPushButton("⬆️ تحديث الآن")
+        self.install_update_btn.setCursor(Qt.PointingHandCursor)
+        self.install_update_btn.setEnabled(False)
+        self.install_update_btn.clicked.connect(self._install_update)
+        apply_local_style(self.install_update_btn, button_qss(
+            COLORS["purple"], COLORS["purple_hover"],
+            COLORS["purple_pressed"], padding="9px 18px"))
         upd_row.addWidget(self.check_update_btn)
         upd_row.addWidget(self.download_update_btn)
+        upd_row.addWidget(self.install_update_btn)
         upd_row.addStretch()
         ub.addLayout(upd_row)
         layout.addWidget(upd_card)
@@ -597,23 +605,24 @@ class CloudSettingsPage(QWidget):
     def _check_for_update(self):
         """فحص أحدث إصدار من GitHub دون تعديل أي ملف."""
         self.update_status_lbl.setText("جارٍ التحقق من GitHub...")
+        self.download_update_btn.setEnabled(False)
+        self.install_update_btn.setEnabled(False)
         try:
             from ui import update_checker
             result = update_checker.check()
         except Exception as exc:
             self.update_status_lbl.setText(f"تعذّر التحقق: {exc}")
-            self.download_update_btn.setEnabled(False)
             return
         if not result.get("ok"):
             self.update_status_lbl.setText(
                 "فشل التحقق: " + (result.get("error") or "خطأ غير معروف"))
-            self.download_update_btn.setEnabled(False)
             return
         try:
             from ui.update_checker import RELEASES_URL
         except Exception:
             RELEASES_URL = "https://github.com/naimmaadarani-cmyk/jozoor/releases"
         self.latest_update_url = result.get("url") or RELEASES_URL
+        self.latest_zip_url = result.get("zip_url") or ""
         if result.get("newer"):
             published = result.get("published") or ""
             message = f"يتوفر تحديث جديد: الإصدار {result.get('latest')}"
@@ -621,16 +630,75 @@ class CloudSettingsPage(QWidget):
                 message += f" — {published}"
             self.update_status_lbl.setText(message)
             self.download_update_btn.setEnabled(True)
+            self.install_update_btn.setEnabled(True)
         else:
             self.update_status_lbl.setText(
                 f"أنت على أحدث إصدار ({result.get('current')}).")
-            self.download_update_btn.setEnabled(False)
 
     def _open_update_page(self):
         import webbrowser
         url = getattr(self, "latest_update_url", None) or (
             "https://github.com/naimmaadarani-cmyk/jozoor/releases")
         webbrowser.open(url)
+
+    def _install_update(self):
+        """تنزيل الإصدار الجديد وتثبيته في نفس مجلد البرنامج مع حفظ البيانات."""
+        import os
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+        import zipfile
+        from PyQt5.QtWidgets import QApplication
+
+        zip_url = getattr(self, "latest_zip_url", "")
+        if not zip_url:
+            self.update_status_lbl.setText("لا يوجد رابط تنزيل لهذا الإصدار.")
+            return
+        project = Path(__file__).resolve().parent.parent
+        helper = project / "update_helper.py"
+        if not helper.exists():
+            self.update_status_lbl.setText("ملف مساعد التحديث غير موجود.")
+            return
+        temp = Path(tempfile.gettempdir())
+        zip_path = temp / "jozoor_update_latest.zip"
+        source = temp / "jozoor_update_source"
+        shutil.rmtree(source, ignore_errors=True)
+
+        def progress(done, total):
+            if total:
+                self.update_status_lbl.setText(
+                    f"جارٍ تنزيل التحديث... {done * 100 // total}%")
+            else:
+                self.update_status_lbl.setText("جارٍ تنزيل التحديث...")
+            QApplication.processEvents()
+
+        try:
+            self.update_status_lbl.setText("جارٍ تنزيل التحديث...")
+            QApplication.processEvents()
+            from ui import update_checker
+            update_checker.download(zip_url, str(zip_path), progress)
+            self.update_status_lbl.setText("جارٍ تجهيز الملفات...")
+            QApplication.processEvents()
+            with zipfile.ZipFile(zip_path) as archive:
+                archive.extractall(source)
+            folders = [item for item in source.iterdir() if item.is_dir()]
+            new_files = folders[0] if len(folders) == 1 else source
+            if not (new_files / "main.pyw").exists():
+                self.update_status_lbl.setText(
+                    "محتوى التحديث غير صالح — لم يُثبّت شيء.")
+                return
+            creationflags = 0x08000000 if os.name == "nt" else 0
+            subprocess.Popen(
+                [sys.executable, str(helper), str(os.getpid()),
+                 str(new_files), str(project)],
+                cwd=str(project), creationflags=creationflags)
+            self.update_status_lbl.setText(
+                "جارٍ التحديث — سيعاد تشغيل البرنامج تلقائيًا.")
+            QApplication.processEvents()
+            QApplication.instance().quit()
+        except Exception as exc:
+            self.update_status_lbl.setText(f"فشل التحديث: {exc}")
 
     def _update_logo_preview(self):
         path = self.logo_path_edit.text().strip()
