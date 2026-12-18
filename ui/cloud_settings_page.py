@@ -534,6 +534,56 @@ class CloudSettingsPage(QWidget):
             COLORS["success_pressed"], padding="10px 18px"))
         body.addWidget(save_app_btn)
         layout.addWidget(card)
+
+        # ═══ بطاقة التحديثات ═══
+        upd_card = QWidget()
+        upd_card.setObjectName("updateCard")
+        apply_local_style(upd_card, f"""
+            QWidget#updateCard {{
+                background-color: {COLORS['card']};
+                border: 1px solid {COLORS['border']};
+                border-radius: 12px;
+            }}
+        """)
+        ub = QVBoxLayout(upd_card)
+        ub.setContentsMargins(18, 16, 18, 16)
+        ub.setSpacing(10)
+
+        try:
+            from ui.update_checker import current_version
+            version_text = current_version()
+        except Exception:
+            version_text = "غير معروف"
+        self.version_lbl = QLabel(f"الإصدار الحالي: {version_text}")
+        apply_local_style(
+            self.version_lbl, f"font-weight: bold; color: {COLORS['text']};")
+        ub.addWidget(self.version_lbl)
+
+        self.update_status_lbl = QLabel("لم يتم التحقق من التحديثات بعد.")
+        self.update_status_lbl.setWordWrap(True)
+        apply_local_style(
+            self.update_status_lbl, f"color: {COLORS['text_muted']};")
+        ub.addWidget(self.update_status_lbl)
+
+        upd_row = QHBoxLayout()
+        self.check_update_btn = QPushButton("🔄 التحقق من التحديث")
+        self.check_update_btn.setCursor(Qt.PointingHandCursor)
+        self.check_update_btn.clicked.connect(self._check_for_update)
+        apply_local_style(self.check_update_btn, button_qss(
+            COLORS["primary"], COLORS["primary_hover"],
+            COLORS["primary_pressed"], padding="9px 18px"))
+        self.download_update_btn = QPushButton("⬇️ فتح صفحة التحميل")
+        self.download_update_btn.setCursor(Qt.PointingHandCursor)
+        self.download_update_btn.setEnabled(False)
+        self.download_update_btn.clicked.connect(self._open_update_page)
+        apply_local_style(self.download_update_btn, button_qss(
+            COLORS["success"], COLORS["success_hover"],
+            COLORS["success_pressed"], padding="9px 18px"))
+        upd_row.addWidget(self.check_update_btn)
+        upd_row.addWidget(self.download_update_btn)
+        upd_row.addStretch()
+        ub.addLayout(upd_row)
+        layout.addWidget(upd_card)
         layout.addStretch()
 
         cfg = load_app_settings()
@@ -543,6 +593,44 @@ class CloudSettingsPage(QWidget):
         self.logo_path_edit.setText(cfg.get("logo_path", ""))
         self._update_logo_preview()
         return tab
+
+    def _check_for_update(self):
+        """فحص أحدث إصدار من GitHub دون تعديل أي ملف."""
+        self.update_status_lbl.setText("جارٍ التحقق من GitHub...")
+        try:
+            from ui import update_checker
+            result = update_checker.check()
+        except Exception as exc:
+            self.update_status_lbl.setText(f"تعذّر التحقق: {exc}")
+            self.download_update_btn.setEnabled(False)
+            return
+        if not result.get("ok"):
+            self.update_status_lbl.setText(
+                "فشل التحقق: " + (result.get("error") or "خطأ غير معروف"))
+            self.download_update_btn.setEnabled(False)
+            return
+        try:
+            from ui.update_checker import RELEASES_URL
+        except Exception:
+            RELEASES_URL = "https://github.com/naimmaadarani-cmyk/jozoor/releases"
+        self.latest_update_url = result.get("url") or RELEASES_URL
+        if result.get("newer"):
+            published = result.get("published") or ""
+            message = f"يتوفر تحديث جديد: الإصدار {result.get('latest')}"
+            if published:
+                message += f" — {published}"
+            self.update_status_lbl.setText(message)
+            self.download_update_btn.setEnabled(True)
+        else:
+            self.update_status_lbl.setText(
+                f"أنت على أحدث إصدار ({result.get('current')}).")
+            self.download_update_btn.setEnabled(False)
+
+    def _open_update_page(self):
+        import webbrowser
+        url = getattr(self, "latest_update_url", None) or (
+            "https://github.com/naimmaadarani-cmyk/jozoor/releases")
+        webbrowser.open(url)
 
     def _update_logo_preview(self):
         path = self.logo_path_edit.text().strip()
