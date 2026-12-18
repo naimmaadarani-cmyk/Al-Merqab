@@ -603,6 +603,16 @@ class CloudSettingsPage(QWidget):
                 f"{len(self.connections)} اتصال/اتصالات محفوظة",
                 "success" if active else "muted")
 
+        # تنبيه واضح إن كانت حزمة libsql مفقودة والاتصال Turso مفعّل
+        try:
+            from database import db_manager
+            err = db_manager.cloud_dependency_error()
+            if err and any(c.get("provider") == "turso" and c.get("enabled")
+                           for c in self.connections):
+                self._set_status(err, "danger")
+        except Exception:
+            pass
+
     def _refresh_list(self, select_id=None):
         """إعادة بناء قائمة الاتصالات من الذاكرة (لا من القرص)."""
         self.connections_list.blockSignals(True)
@@ -840,9 +850,24 @@ class CloudSettingsPage(QWidget):
             QMessageBox.critical(self, "خطأ", "تعذّر حفظ الإعدادات")
             return
         self.reload()
-        self._set_status(
-            "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة",
-            "success")
+        # سحب أولي فوري حتى تظهر البيانات قبل إعادة تشغيل التطبيق
+        try:
+            from database import db_manager
+            sync_result = db_manager.initial_sync()
+            if sync_result.get("error"):
+                self._set_status(
+                    "تم الحفظ، لكن: " + sync_result["error"], "danger")
+            elif sync_result.get("ok"):
+                self._set_status(
+                    "تم الحفظ وسُحبت بيانات السحابة ✅", "success")
+            else:
+                self._set_status(
+                    "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة",
+                    "success")
+        except Exception:
+            self._set_status(
+                "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة",
+                "success")
 
     def _persist(self):
         ok = save_config({

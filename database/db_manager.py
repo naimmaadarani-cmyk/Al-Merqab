@@ -34,6 +34,9 @@ _DEFER_SYNC = False          # True = لا sync() تلقائي (وضع المع�
 _OPS_SINCE_HEARTBEAT = 0     # عدّاد العمليات منذ آخر نبض
 _HEARTBEAT_EVERY = 30        # كل 30 عملية → SELECT 1
 
+# رسالة خطأ واضحة إن كانت حزمة libsql غير مثبّتة على الجهاز
+_CLOUD_IMPORT_ERROR = ""
+
 
 def _is_stream_error(exc: Exception) -> bool:
     """أخطاء تحتاج إعادة فتح الاتصال (انقطاع أو تضارب WAL)."""
@@ -60,6 +63,31 @@ def _close_global_conn():
         _GLOBAL_CONN = None
 
 
+def _get_libsql():
+    """تحميل libsql بأمان؛ يُرجع None مع رسالة عربية واضحة عند غيابه."""
+    global _CLOUD_IMPORT_ERROR
+    try:
+        import libsql
+        _CLOUD_IMPORT_ERROR = ""
+        return libsql
+    except ImportError as exc:
+        _CLOUD_IMPORT_ERROR = (
+            "مكتبة libsql غير مثبّتة على هذا الجهاز. نفّذ:\n"
+            "venv\\Scripts\\python.exe -m pip install -r requirements-cloud.txt"
+        )
+        print(f"[db] [WARN] {_CLOUD_IMPORT_ERROR} ({exc})")
+        return None
+
+
+def cloud_dependency_error() -> str:
+    """آخر خطأ تحميل libsql (فارغ إذا كانت المكتبة متاحة)."""
+    if _CLOUD_IMPORT_ERROR:
+        return _CLOUD_IMPORT_ERROR
+    # فحص استباقي حتى تظهر الرسالة قبل أول اتصال
+    _get_libsql()
+    return _CLOUD_IMPORT_ERROR
+
+
 def _sync_if_possible(conn):
     """مزامنة آمنة عندما تكون السحابة مفعّلة والاتصال يدعم sync()."""
     if not (cloud_config.is_cloud_enabled()
@@ -77,6 +105,35 @@ def _sync_if_possible(conn):
 def reload_config():
     """تطبيق إعدادات السحابة فورًا بعد حفظها من صفحة الإعدادات."""
     _close_global_conn()
+
+
+def initial_sync() -> dict:
+    """
+    سحب أولي من السحابة عند التشغيل أو بعد حفظ الإعدادات.
+    يضمن ظهور بيانات السحابة قبل أول عرض/تسجيل دخول بدل انتظار أول عملية SQL.
+    """
+    cfg = cloud_config.load()
+    active = cloud_config.get_connection(cfg, cfg.get("active_id"))
+    if not active or not active.get("enabled"):
+        return {"ok": False, "skipped": True, "error": None}
+    if not active.get("auto_sync", True):
+        return {"ok": False, "skipped": True, "error": None}
+    if active.get("provider") != "turso":
+        return {"ok": False, "skipped": True, "error": None}
+
+    if _get_libsql() is None:
+        return {"ok": False, "error": cloud_dependency_error()}
+
+    try:
+        _close_global_conn()
+        with db.connect() as conn:
+            if hasattr(conn, "sync"):
+                conn.sync()
+        return {"ok": True, "skipped": False, "error": None}
+    except Exception as exc:
+        if _is_stream_error(exc):
+            _close_global_conn()
+        return {"ok": False, "skipped": False, "error": str(exc)}
 
 
 def rebuild_local_replica() -> dict:
@@ -111,6 +168,9 @@ def test_cloud_connection(config: dict = None) -> dict:
     cfg = config or cloud_config.load()
     if not cfg.get("enabled"):
         return {"ok": False, "error": "السحابة غير مفعّلة"}
+    if cfg.get("provider") == "turso":
+        if _get_libsql() is None:
+            return {"ok": False, "error": cloud_dependency_error()}
     return cloud_adapters.test(cfg.get("provider", "local"), cfg)
 
 
@@ -182,7 +242,16 @@ def sync_all() -> dict:
                         if hasattr(current, "sync"):
                             current.sync()
                 else:
-                    import libsql
+                    libsql = _get_libsql()
+                    if libsql is None:
+                        outcome = {"ok": False,
+                                   "error": cloud_dependency_error()}
+                        results.append({
+                            "label": label, "ok": False,
+                            "error": outcome["error"],
+                        })
+                        all_ok = False
+                        continue
                     extra_conn = libsql.connect(
                         LOCAL_DB_FILE, sync_url=conn.get("url"),
                         auth_token=conn.get("token"))
@@ -489,15 +558,18 @@ class DatabaseManager:
 
         def _create_conn():
             cfg = cloud_config.load()
-            if (cfg.get("enabled") and cfg.get("provider") == "turso"
-                    and cfg.get("url") and cfg.get("token")):
-                import libsql
+            use_turso = bool(
+                cfg.get("enabled") and cfg.get("provider") == "turso"
+                and cfg.get("url") and cfg.get("token"))
+            libsql = _get_libsql() if use_turso else None
+            if use_turso and libsql is not None:
                 conn = libsql.connect(
                     LOCAL_DB_FILE,
                     sync_url=cfg["url"],
                     auth_token=cfg["token"]
                 )
             else:
+                # بقاء التطبيق صالحًا محليًا مع رسالة واضحة بدل الانهيار
                 conn = std_sqlite3.connect(LOCAL_DB_FILE, timeout=30)
                 conn.row_factory = std_sqlite3.Row
             try:
@@ -577,6 +649,9 @@ class DatabaseManager:
         if cfg.get("provider") != "turso":
             notice = cloud_adapters.sync_notice(cfg.get("provider"))
             return {"ok": False, "duration": 0.0, "error": notice["error"]}
+        if _get_libsql() is None:
+            return {"ok": False, "duration": 0.0,
+                    "error": cloud_dependency_error()}
 
         try:
             with self.connect() as conn:

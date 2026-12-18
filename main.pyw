@@ -327,6 +327,18 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     log("       [OK] setQuitOnLastWindowClosed(False)")
 
+    # ─── سحب أولي من السحابة قبل المستخدم/تسجيل الدخول ───
+    # يضمن وجود بيانات السحابة محليًا قبل أول استعلام، بدل انتظار أول عملية SQL
+    try:
+        from database import db_manager as _dbm
+        _initial = _dbm.initial_sync()
+        if _initial.get("error"):
+            log(f"[WARN] Initial cloud sync: {_initial['error']}")
+        elif _initial.get("ok"):
+            log("[OK] Initial cloud sync completed")
+    except Exception as _e:
+        log(f"[WARN] Initial cloud sync skipped: {_e}")
+
     # Ensure the default admin account exists
     log("STEP 5: ensure_default_admin...")
     try:
