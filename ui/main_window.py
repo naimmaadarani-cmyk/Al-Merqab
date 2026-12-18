@@ -751,10 +751,10 @@ class MainWindow(QMainWindow):
         
         layout.addWidget(self.theme_btn)
 
-        # زر صغير للإعدادات بجانب زر الثيم مباشرة
-        self.cloud_btn = QPushButton("⚙️")
+        # زر الإعدادات بجانب زر الثيم مباشرة
+        self.cloud_btn = QPushButton("⚙️ الإعدادات")
         self.cloud_btn.setObjectName("CloudSettingsBtn")
-        self.cloud_btn.setFixedSize(44, 32)
+        self.cloud_btn.setFixedSize(120, 32)
         self.cloud_btn.setCursor(Qt.PointingHandCursor)
         self.cloud_btn.setToolTip("⚙️ الإعدادات")
         apply_local_style(self.cloud_btn, f"""
@@ -763,7 +763,9 @@ class MainWindow(QMainWindow):
                 color: #FFFFFF;
                 border: none;
                 border-radius: 6px;
-                font-size: 16px;
+                font-size: 13px;
+                font-weight: bold;
+                padding: 0 8px;
             }}
             QPushButton#CloudSettingsBtn:hover {{
                 background-color: {COLORS['success_hover']};
