@@ -231,6 +231,8 @@ class CloudSettingsPage(QWidget):
             QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.connections_list.currentItemChanged.connect(
             self._on_connection_selected)
+        self.connections_list.itemClicked.connect(
+            self._on_connection_selected)
         apply_local_style(self.connections_list, f"""
             QListWidget {{
                 background: {COLORS['bg']};
@@ -621,7 +623,11 @@ class CloudSettingsPage(QWidget):
             label = PROVIDER_BY_ID.get(
                 conn.get("provider"), {}).get("label", conn.get("provider"))
             mark = "✅" if conn.get("enabled") else "⏸️"
-            item = QListWidgetItem(f"{mark} {label}")
+            url = str(conn.get("url") or "").strip()
+            short = (url.replace("libsql://", "").replace("turso://", "")
+                        .replace("https://", "")[:28])
+            text = f"{mark} {label}" + (f" — {short}" if short else "")
+            item = QListWidgetItem(text)
             item.setData(Qt.UserRole, conn.get("id"))
             self.connections_list.addItem(item)
         self.connections_list.blockSignals(False)
@@ -661,6 +667,9 @@ class CloudSettingsPage(QWidget):
             {"connections": self.connections}, conn_id)
         if conn:
             self._load_fields_into_form(conn)
+            label = PROVIDER_BY_ID.get(
+                conn.get("provider"), {}).get("label", conn.get("provider"))
+            self._set_status(f"تم عرض بيانات «{label}» للتعديل", "muted")
 
     def _add_connection(self):
         provider = self.new_provider_combo.currentData() or "custom_server"

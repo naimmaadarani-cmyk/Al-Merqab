@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 
 if [ ! -x "venv/bin/python" ]; then
-  echo "[Jozoor 1.0.4] First run: creating venv and installing requirements..."
+  echo "[Jozoor 1.0.5] First run: creating venv and installing requirements..."
   python3 -m venv venv
   venv/bin/python -m pip install --upgrade pip
   venv/bin/python -m pip install -r requirements.txt

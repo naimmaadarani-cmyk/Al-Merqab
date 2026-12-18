@@ -12,32 +12,10 @@ import shutil
 import urllib.error
 import urllib.request
 
+# المزوّدون المفيدون فعليًا فقط: لا يظهر ما لا يمكن للتطبيق استخدامه.
 PROVIDERS = [
     {"id": "local", "label": "💻 محلي فقط (بلا سحابة)", "fields": []},
     {"id": "turso", "label": "Turso (libSQL)",
-     "fields": ["url", "token"]},
-    {"id": "supabase", "label": "Supabase",
-     "fields": ["url", "token", "db_url"]},
-    {"id": "cloudflare_d1", "label": "Cloudflare D1",
-     "fields": ["account", "database", "token"]},
-    {"id": "pocketbase", "label": "PocketBase",
-     "fields": ["url", "email", "password"]},
-    {"id": "litestream", "label": "Litestream",
-     "fields": ["bucket", "endpoint", "access_key", "secret_key"]},
-    {"id": "rqlite", "label": "rqlite",
-     "fields": ["host", "port", "username"]},
-    {"id": "dqlite", "label": "dqlite",
-     "fields": ["host", "port"]},
-    {"id": "cr-sqlite", "label": "cr-sqlite", "fields": []},
-    {"id": "replic-sqlite", "label": "replic-sqlite",
-     "fields": ["peer_id", "peers"]},
-    {"id": "dual_databases_manager", "label": "DualDatabasesManager",
-     "fields": ["url", "token"]},
-    {"id": "socketdb", "label": "SoketDB",
-     "fields": ["token", "provider_kind"]},
-    {"id": "cognexdb", "label": "CognexDB",
-     "fields": ["token", "url"]},
-    {"id": "bunny_database", "label": "Bunny Database",
      "fields": ["url", "token"]},
     {"id": "custom_server", "label": "🖥️ سيرفر خاص بنا",
      "fields": ["url", "token"]},
