@@ -72,7 +72,8 @@ def _get_libsql():
         return libsql
     except ImportError as exc:
         _CLOUD_IMPORT_ERROR = (
-            "مكتبة libsql غير مثبّتة على هذا الجهاز. نفّذ:\n"
+            "مكتبة libsql غير مثبّتة على هذا الجهاز.\n"
+            "استخدم Python 3.12 أو 3.13 (3.14 غير مدعوم على Windows)، ثم نفّذ:\n"
             "venv\\Scripts\\python.exe -m pip install -r requirements-cloud.txt"
         )
         print(f"[db] [WARN] {_CLOUD_IMPORT_ERROR} ({exc})")
