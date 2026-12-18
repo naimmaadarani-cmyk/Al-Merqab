@@ -34,8 +34,7 @@ _DEFER_SYNC = False          # True = لا sync() تلقائي (وضع المع�
 _OPS_SINCE_HEARTBEAT = 0     # عدّاد العمليات منذ آخر نبض
 _HEARTBEAT_EVERY = 30        # كل 30 عملية → SELECT 1
 
-# رسالة خطأ واضحة إن كانت حزمة libsql غير مثبّتة على الجهاز
-_CLOUD_IMPORT_ERROR = ""
+# المزامنة الآن عبر HTTP (turso_http.py) — لا حاجة إلى مكتبة libsql الأصلية
 
 
 def _is_stream_error(exc: Exception) -> bool:
@@ -64,29 +63,13 @@ def _close_global_conn():
 
 
 def _get_libsql():
-    """تحميل libsql بأمان؛ يُرجع None مع رسالة عربية واضحة عند غيابه."""
-    global _CLOUD_IMPORT_ERROR
-    try:
-        import libsql
-        _CLOUD_IMPORT_ERROR = ""
-        return libsql
-    except ImportError as exc:
-        _CLOUD_IMPORT_ERROR = (
-            "مكتبة libsql غير مثبّتة على هذا الجهاز.\n"
-            "استخدم Python 3.12 أو 3.13 (3.14 غير مدعوم على Windows)، ثم نفّذ:\n"
-            "venv\\Scripts\\python.exe -m pip install -r requirements-cloud.txt"
-        )
-        print(f"[db] [WARN] {_CLOUD_IMPORT_ERROR} ({exc})")
-        return None
+    """مُحتفظ بالاسم للتوافق فقط — لم نعد نستخدم libsql إطلاقًا."""
+    return None
 
 
 def cloud_dependency_error() -> str:
-    """آخر خطأ تحميل libsql (فارغ إذا كانت المكتبة متاحة)."""
-    if _CLOUD_IMPORT_ERROR:
-        return _CLOUD_IMPORT_ERROR
-    # فحص استباقي حتى تظهر الرسالة قبل أول اتصال
-    _get_libsql()
-    return _CLOUD_IMPORT_ERROR
+    """لا توجد اعتمادية مفقودة بعد الآن (المزامنة عبر HTTP)."""
+    return ""
 
 
 def _sync_if_possible(conn):
@@ -122,18 +105,12 @@ def initial_sync() -> dict:
     if active.get("provider") != "turso":
         return {"ok": False, "skipped": True, "error": None}
 
-    if _get_libsql() is None:
-        return {"ok": False, "error": cloud_dependency_error()}
-
     try:
-        _close_global_conn()
-        with db.connect() as conn:
-            if hasattr(conn, "sync"):
-                conn.sync()
-        return {"ok": True, "skipped": False, "error": None}
+        from . import turso_http
+        count = turso_http.pull_all(
+            LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))
+        return {"ok": True, "skipped": False, "error": None, "rows": count}
     except Exception as exc:
-        if _is_stream_error(exc):
-            _close_global_conn()
         return {"ok": False, "skipped": False, "error": str(exc)}
 
 
@@ -170,8 +147,12 @@ def test_cloud_connection(config: dict = None) -> dict:
     if not cfg.get("enabled"):
         return {"ok": False, "error": "السحابة غير مفعّلة"}
     if cfg.get("provider") == "turso":
-        if _get_libsql() is None:
-            return {"ok": False, "error": cloud_dependency_error()}
+        try:
+            from . import turso_http
+            turso_http.test(cfg.get("url", ""), cfg.get("token", ""))
+            return {"ok": True, "error": None}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
     return cloud_adapters.test(cfg.get("provider", "local"), cfg)
 
 
@@ -238,26 +219,11 @@ def sync_all() -> dict:
             provider, {}).get("label", provider)
         if provider == "turso":
             try:
-                if conn.get("id") == active_id or len(connections) == 1:
-                    with db.connect() as current:
-                        if hasattr(current, "sync"):
-                            current.sync()
-                else:
-                    libsql = _get_libsql()
-                    if libsql is None:
-                        outcome = {"ok": False,
-                                   "error": cloud_dependency_error()}
-                        results.append({
-                            "label": label, "ok": False,
-                            "error": outcome["error"],
-                        })
-                        all_ok = False
-                        continue
-                    extra_conn = libsql.connect(
-                        LOCAL_DB_FILE, sync_url=conn.get("url"),
-                        auth_token=conn.get("token"))
-                    extra_conn.sync()
-                    extra_conn.close()
+                from . import turso_http
+                turso_http.push_all(
+                    LOCAL_DB_FILE, conn.get("url", ""), conn.get("token", ""))
+                turso_http.pull_all(
+                    LOCAL_DB_FILE, conn.get("url", ""), conn.get("token", ""))
                 outcome = {"ok": True, "error": None}
             except Exception as exc:
                 outcome = {"ok": False, "error": str(exc)}
@@ -559,20 +525,9 @@ class DatabaseManager:
 
         def _create_conn():
             cfg = cloud_config.load()
-            use_turso = bool(
-                cfg.get("enabled") and cfg.get("provider") == "turso"
-                and cfg.get("url") and cfg.get("token"))
-            libsql = _get_libsql() if use_turso else None
-            if use_turso and libsql is not None:
-                conn = libsql.connect(
-                    LOCAL_DB_FILE,
-                    sync_url=cfg["url"],
-                    auth_token=cfg["token"]
-                )
-            else:
-                # بقاء التطبيق صالحًا محليًا مع رسالة واضحة بدل الانهيار
-                conn = std_sqlite3.connect(LOCAL_DB_FILE, timeout=30)
-                conn.row_factory = std_sqlite3.Row
+            # قاعدة البيانات محلية دائمًا؛ المزامنة مع Turso تتم عبر HTTP
+            conn = std_sqlite3.connect(LOCAL_DB_FILE, timeout=30)
+            conn.row_factory = std_sqlite3.Row
             try:
                 conn.execute("PRAGMA foreign_keys = ON")
             except Exception:
@@ -650,19 +605,13 @@ class DatabaseManager:
         if cfg.get("provider") != "turso":
             notice = cloud_adapters.sync_notice(cfg.get("provider"))
             return {"ok": False, "duration": 0.0, "error": notice["error"]}
-        if _get_libsql() is None:
-            return {"ok": False, "duration": 0.0,
-                    "error": cloud_dependency_error()}
 
         try:
-            with self.connect() as conn:
-                if hasattr(conn, "sync"):
-                    try:
-                        conn.sync()
-                    except Exception as e:
-                        if _is_stream_error(e):
-                            _close_global_conn()
-                        error_msg = str(e)
+            from . import turso_http
+            turso_http.push_all(
+                LOCAL_DB_FILE, cfg.get("url", ""), cfg.get("token", ""))
+            turso_http.pull_all(
+                LOCAL_DB_FILE, cfg.get("url", ""), cfg.get("token", ""))
         except Exception as e:
             error_msg = str(e)
 

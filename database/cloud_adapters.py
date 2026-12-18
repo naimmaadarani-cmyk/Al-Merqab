@@ -251,7 +251,7 @@ EXTERNAL_SYNC = {
     "cloudflare_d1": "تُدار مزامنة D1 عبر واجهة Cloudflare أو API خاص",
     "rqlite": "تُدار مزامنة rqlite عبر واجهة rqlite",
     "dqlite": "تُدار مزامنة dqlite عبر واجهة dqlite",
-    "turso": "تُدار مزامنة Turso عبر اتصال libsql المباشر",
+    "turso": "تُدار مزامنة Turso عبر واجهة HTTP (/v2/pipeline)",
     "local": "الوضع المحلي لا يحتاج مزامنة",
 }
 

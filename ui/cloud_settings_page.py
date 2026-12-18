@@ -603,7 +603,7 @@ class CloudSettingsPage(QWidget):
                 f"{len(self.connections)} اتصال/اتصالات محفوظة",
                 "success" if active else "muted")
 
-        # تنبيه واضح إن كانت حزمة libsql مفقودة والاتصال Turso مفعّل
+        # تنبيه واضح إن تعذّر الاتصال بالسحابة
         try:
             from database import db_manager
             err = db_manager.cloud_dependency_error()
@@ -823,10 +823,10 @@ class CloudSettingsPage(QWidget):
                 return
             if (cfg["provider"] == "turso"
                     and not cfg["url"].startswith(
-                        ("libsql://", "turso://"))):
+                        ("libsql://", "turso://", "https://"))):
                 QMessageBox.warning(
                     self, "تنبيه",
-                    "رابط Turso يجب أن يبدأ بـ libsql:// أو turso://")
+                    "رابط Turso يجب أن يبدأ بـ libsql:// أو turso:// أو https://")
                 return
             if "token" in fields and not cfg["token"]:
                 QMessageBox.warning(
