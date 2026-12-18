@@ -1,0 +1,11 @@
+PyQt5>=5.15
+openpyxl>=3.1
+matplotlib>=3.7
+numpy>=1.24
+Pillow>=10.0
+qrcode>=7.4
+requests>=2.31
+arabic-reshaper>=3.0
+python-bidi>=0.4
+fastapi>=0.100
+uvicorn[standard]>=0.23

@@ -1,0 +1,169 @@
+/* ═══════════════════════════════════════════════════════════
+   style.css  —  الأنماط العامة للتطبيق
+   -----------------------------------------------------------
+   الترتيب مهم:
+     ① استيراد CSS خاص بـ MapLibre (قبل Tailwind)
+     ② توجيهات Tailwind الثلاثة (base, components, utilities)
+     ③ أنماط عامة مخصصة (RTL، الخطوط، التمرير)
+     ④ تجاوزات MapLibre (تنسيق النوافذ المنبثقة والتحكم)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ═══ ① MapLibre CSS (قبل Tailwind حتى يمكن تجاوزه) ═══ */
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+
+/* ═══ ② توجيهات Tailwind (إلزامية) ═══ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+/* ═══════════════════════════════════════════════════════════
+   ③ الأنماط العامة (Base)
+   ═══════════════════════════════════════════════════════════ */
+
+/* إعادة ضبط عامة */
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;      /* الخريطة تملأ الشاشة — لا تمرير عام */
+}
+
+/* الخط والتوجيه */
+body {
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  direction: rtl;
+  background-color: #F4F6F9;   /* نفس لون خلفية PyQt */
+  color: #1E2A3A;              /* نفس لون النص */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* إزالة هامش التركيز الافتراضي وإضافة حلقة نظيفة */
+*:focus {
+  outline: none;
+}
+*:focus-visible {
+  outline: 2px solid #10B981;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   ④ شريط التمرير (Scrollbar) — أنيق وموحّد
+   ═══════════════════════════════════════════════════════════ */
+
+/* Webkit (Chrome, Edge, Safari) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 5px;
+  border: 2px solid #F1F5F9;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 #F1F5F9;
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   ⑤ تجاوزات MapLibre — لتتماشى مع هوية التطبيق
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── النوافذ المنبثقة (Popup) ─── */
+.maplibregl-popup-content {
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-size: 13px;
+  direction: rtl;
+  text-align: right;
+  min-width: 180px;
+}
+
+.maplibregl-popup-close-button {
+  font-size: 20px;
+  color: #64748B;
+  padding: 0 8px;
+  border-radius: 0 10px 0 10px;
+  transition: background 0.15s ease;
+}
+.maplibregl-popup-close-button:hover {
+  background-color: #FEE2E2;
+  color: #DC2626;
+}
+
+/* ─── أدوات التحكم (NavigationControl) ─── */
+.maplibregl-ctrl-group {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  border: 1px solid #E2E8F0;
+}
+
+.maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
+  background-color: #FFFFFF;
+  transition: background-color 0.15s ease;
+}
+.maplibregl-ctrl-group button:hover {
+  background-color: #ECFDF5;
+}
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid #E2E8F0;
+}
+
+/* ─── شعار MapLibre (نخفيه) ─── */
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+  background-color: rgba(255, 255, 255, 0.85);
+  border-radius: 4px;
+}
+.maplibregl-ctrl-attrib a {
+  color: #64748B;
+}
+
+/* ─── Attribution موسّع ─── */
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   ⑥ أدوات مساعدة (Helpers)
+   ═══════════════════════════════════════════════════════════ */
+
+/* منع تحديد النص أثناء السحب */
+.no-select {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+}
+
+/* إخفاء عنصر لكنه يبقى في تخطيط الصفحة */
+.invisible-keep-space {
+  visibility: hidden;
+}
+
+/* رسوم متحركة ناعمة */
+.transition-smooth {
+  transition: all 0.2s ease;
+}

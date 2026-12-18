@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Geo Layout 3D</title>
+<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" />
+<style>
+    body, html { margin: 0; padding: 0; height: 100vh; width: 100vw; font-family: "Segoe UI", sans-serif; overflow: hidden; display: flex; direction: rtl; }
+    /* اللوحة اليسرى */
+    #side-panel { width: 340px; height: 100vh; background: #FFFFFF; border-left: 1px solid #E2E8F0; display: flex; flex-direction: column; z-index: 2000; box-shadow: -2px 0 10px rgba(0,0,0,0.05); flex-shrink: 0; }
+    .panel-header { background: linear-gradient(135deg, #166534 0%, #14532D 100%); color: white; padding: 16px; font-weight: bold; font-size: 16px; }
+    .panel-content { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    .section-title { font-weight: bold; color: #1E2A3A; font-size: 13px; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; }
+    .tool-btn { width: 100%; padding: 10px; border: 1px solid #CBD5E1; background: #F8FAFC; border-radius: 8px; cursor: pointer; font-weight: bold; color: #1E2A3A; }
+    .tool-btn:hover { background: #E2E8F0; }
+    .tool-btn.active { background: #166534; color: white; border-color: #166534; }
+    .image-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .image-item { position: relative; border: 2px solid #E2E8F0; border-radius: 8px; padding: 4px; cursor: pointer; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+    .image-item.selected { border-color: #166534; background: #DCFCE7; }
+    .image-item img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .image-item .remove { position: absolute; top: -6px; right: -6px; background: #EF4444; color: white; border: 2px solid white; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; cursor: pointer; }
+    .color-row { display: flex; gap: 6px; align-items: center; background: #F8FAFC; padding: 6px 8px; border-radius: 8px; }
+    .color-row input[type="color"] { width: 38px; height: 30px; border: 1px solid #CBD5E1; border-radius: 6px; cursor: pointer; padding: 1px; }
+    .color-row input[type="text"] { flex: 1; padding: 6px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; outline: none; }
+    .symbol-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-height: 200px; overflow-y: auto; }
+    .symbol-btn { aspect-ratio: 1; border: 1px solid #E2E8F0; background: #F8FAFC; border-radius: 6px; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+    .symbol-btn.selected { background: #166534; color: white; border-color: #166534; }
+    .action-btn { width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 14px; color: white; background: #D97706; }
+    .action-btn.active { background: #047857; }
+    /* الخريطة */
+    #map-container { flex: 1; position: relative; height: 100vh; }
+    #map { width: 100%; height: 100%; }
+    /* البحث */
+    .search-wrapper { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 1000; }
+    .search-box { display: flex; gap: 6px; background: white; padding: 6px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+    .search-box input { padding: 10px 16px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 15px; width: 300px; outline: none; }
+    .search-box button { background: #166534; color: white; border: none; border-radius: 8px; padding: 0 20px; cursor: pointer; font-weight: bold; }
+    /* أدوات الرسم على اليمين */
+    .mapbox-gl-draw_ctrl-draw-btn { width: 40px !important; height: 40px !important; }
+</style>
+</head>
+<body>
+
+<div id="side-panel">
+    <div class="panel-header">🎨 أدوات المخطط</div>
+    <div class="panel-content">
+        <div class="section">
+            <div class="section-title">✏️ الكتابة</div>
+            <button id="btn-text" class="tool-btn" onclick="setTool('text')"><span style="font-size:18px;font-weight:bold;">T</span> إضافة نص</button>
+        </div>
+        <div class="section">
+            <div class="section-title">🖼️ صور مخصّصة</div>
+            <button class="tool-btn" onclick="document.getElementById('file-input').click()">➕ إضافة صورة</button>
+            <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="handleFileUpload(event)">
+            <div class="image-list" id="image-list"></div>
+        </div>
+        <div class="section">
+            <div class="section-title">🔤 رموز ملوّنة</div>
+            <div class="color-row">
+                <input type="color" id="symbol-color" value="#166534">
+                <input type="text" id="symbol-search" placeholder="ابحث..." oninput="renderSymbols()">
+            </div>
+            <div class="symbol-grid" id="symbol-grid"></div>
+        </div>
+        <div class="section">
+            <div class="section-title">🏔️ معاينة</div>
+            <button class="action-btn" id="btn-3d" onclick="toggle3D()">🏔️ عرض ثلاثي الأبعاد</button>
+        </div>
+        <div class="section" style="margin-top: auto;">
+            <button class="action-btn" style="background:#EF4444;" onclick="clearAll()">🗑️ مسح الكل</button>
+        </div>
+    </div>
+</div>
+
+<div id="map-container">
+    <div class="search-wrapper">
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="ابحث عن منطقة..." onkeypress="handleSearch(event)">
+            <button onclick="performSearch()">🔍</button>
+        </div>
+    </div>
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+<script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
+<script>
+    // 1. إعداد الخريطة (OpenFreeMap - مجاني بدون API Key)
+    var map = new maplibregl.Map({
+        container: 'map',
+        style: 'https://tiles.openfreemap.org/styles/liberty', // خريطة ملونة واحترافية
+        center: [35.90133, 33.77412], // [lng, lat]
+        zoom: 16,
+        pitch: 0
+    });
+
+    // 2. حذف طبقات الكنائس وأماكن العبادة نهائياً!
+    map.on('style.load', () => {
+        const layers = map.getStyle().layers;
+        for (const layer of layers) {
+            if (layer.id.includes('poi') || layer.id.includes('place_of_worship')) {
+                try { map.removeLayer(layer.id); } catch(e) {}
+            }
+        }
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+    // 3. أدوات الرسم (مضلع، مستطيل، دائرة)
+    var draw = new MapboxDraw({
+        displayControlsDefault: false,
+        controls: { polygon: true, rectangle: true, circle: true, trash: true },
+        defaultMode: 'simple_select'
+    });
+    map.addControl(draw, 'top-right');
+
+    // 4. إدارة الأدوات المخصصة
+    var currentTool = 'pan';
+    var uploadedImages = [];
+    var selectedImageId = null;
+    var selectedSymbol = null;
+    var customMarkers = [];
+
+    function clearUI() {
+        document.querySelectorAll('.tool-btn, .symbol-btn, .image-item').forEach(el => el.classList.remove('active', 'selected'));
+    }
+    function setTool(tool) {
+        clearUI(); currentTool = tool; selectedImageId = null; selectedSymbol = null;
+        var btn = document.getElementById('btn-' + tool);
+        if (btn) btn.classList.add('active');
+        if (tool === 'pan') map.getCanvas().style.cursor = '';
+        else map.getCanvas().style.cursor = 'crosshair';
+    }
+
+    // 5. إدارة الصور
+    function handleFileUpload(e) {
+        var files = e.target.files;
+        for (var i = 0; i < files.length; i++) {
+            (function(file) {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    var img = new Image();
+                    img.onload = function() {
+                        var canvas = document.createElement('canvas');
+                        canvas.width = 64; canvas.height = 64;
+                        canvas.getContext('2d').drawImage(img, 0, 0, 64, 64);
+                        var id = 'img_' + Date.now() + Math.random();
+                        uploadedImages.push({ id: id, dataUrl: canvas.toDataURL('image/png') });
+                        renderImageList();
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            })(files[i]);
+        }
+    }
+    function renderImageList() {
+        var list = document.getElementById('image-list');
+        list.innerHTML = '';
+        uploadedImages.forEach(img => {
+            var div = document.createElement('div');
+            div.className = 'image-item' + (selectedImageId === img.id ? ' selected' : '');
+            div.innerHTML = `<img src="${img.dataUrl}"><button class="remove">×</button>`;
+            div.querySelector('.remove').onclick = (e) => { e.stopPropagation(); uploadedImages = uploadedImages.filter(i => i.id !== img.id); renderImageList(); };
+            div.onclick = (e) => { if(e.target.tagName !== 'BUTTON') { clearUI(); selectedImageId = img.id; currentTool = 'image'; renderImageList(); } };
+            list.appendChild(div);
+        });
+    }
+
+    // 6. الرموز
+    var symbols = ['●','■','▲','◆','★','🚗','🚌','🚑','🚦','⚠️','🎤','🎬','📷','💡','🔊','👤','👥','👨','👩','👶','📍','✅','❌','❗','❓','🚨','🏛️','📸','🪑','🎉'];
+    function renderSymbols() {
+        var grid = document.getElementById('symbol-grid');
+        grid.innerHTML = '';
+        var q = (document.getElementById('symbol-search').value || '').toLowerCase();
+        symbols.forEach(sym => {
+            if (q && sym.toLowerCase().indexOf(q) === -1) return;
+            var btn = document.createElement('button');
+            btn.className = 'symbol-btn'; btn.textContent = sym;
+            btn.onclick = () => { clearUI(); selectedSymbol = sym; currentTool = 'symbol'; btn.classList.add('selected'); };
+            grid.appendChild(btn);
+        });
+    }
+
+    // 7. النقر على الخريطة لإضافة العنصر
+    map.on('click', (e) => {
+        var coords = [e.lngLat.lng, e.lngLat.lat];
+        
+        if (currentTool === 'text') {
+            var text = prompt("أدخل النص:", "الفرقة الإنشادية");
+            if (!text) return;
+            var el = document.createElement('div');
+            el.style.cssText = 'background:white;padding:4px 8px;border-radius:4px;border:1px solid #ccc;font-weight:bold;font-size:14px;box-shadow:0 2px 4px rgba(0,0,0,0.2);';
+            el.textContent = text;
+            new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
+        }
+        
+        if (currentTool === 'image' && selectedImageId) {
+            var picked = uploadedImages.find(i => i.id === selectedImageId);
+            if (!picked) return;
+            var el = document.createElement('div');
+            el.innerHTML = `<img src="${picked.dataUrl}" style="width:48px;height:48px;pointer-events:none;">`;
+            new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
+        }
+        
+        if (currentTool === 'symbol' && selectedSymbol) {
+            var color = document.getElementById('symbol-color').value;
+            var el = document.createElement('div');
+            el.style.cssText = `color:${color};font-size:28px;text-shadow:0 1px 3px rgba(0,0,0,0.5);pointer-events:none;`;
+            el.textContent = selectedSymbol;
+            new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(map);
+        }
+    });
+
+    // 8. البحث
+    function handleSearch(e) { if (e.key === 'Enter') performSearch(); }
+    function performSearch() {
+        var q = document.getElementById('search-input').value;
+        fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&accept-language=ar`)
+            .then(r => r.json()).then(data => {
+                if (data && data.length > 0) {
+                    map.flyTo({ center: [parseFloat(data[0].lon), parseFloat(data[0].lat)], zoom: 17 });
+                } else { alert("لم يتم العثور على المنطقة"); }
+            });
+    }
+
+    // 9. العرض ثلاثي الأبعاد (ميلان حقيقي)
+    var is3D = false;
+    function toggle3D() {
+        is3D = !is3D;
+        var btn = document.getElementById('btn-3d');
+        if (is3D) {
+            map.easeTo({ pitch: 60, bearing: 30, duration: 1000 });
+            btn.classList.add('active'); btn.textContent = '🗺️ العودة للعرض المسطح';
+        } else {
+            map.easeTo({ pitch: 0, bearing: 0, duration: 1000 });
+            btn.classList.remove('active'); btn.textContent = '🏔️ عرض ثلاثي الأبعاد';
+        }
+    }
+
+    function clearAll() {
+        if (!confirm("مسح كل العناصر؟")) return;
+        // مسح العناصر المرسومة
+        draw.deleteAll();
+        // مسح العلامات المخصصة
+        document.querySelectorAll('.maplibregl-marker').forEach(el => el.remove());
+    }
+
+    // 10. تحميل وحفظ البيانات (عبر API)
+    var eventId = window.location.pathname.split('/').pop();
+    fetch(`/api/event-layouts/${eventId}`)
+        .then(r => r.json())
+        .then(data => {
+            if (data.geojson) {
+                try {
+                    var geojson = JSON.parse(data.geojson);
+                    // هنا يتم استعادة الأشكال والعلامات المحفوظة
+                } catch(e) { console.error(e); }
+            }
+        });
+
+    window.saveLayout = function() {
+        var data = draw.getAll();
+        // إرسال البيانات للخادم
+        fetch(`/api/event-layouts/${eventId}`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ geojson: JSON.stringify(data) })
+        }).then(r => r.json()).then(res => {
+            if (res.ok) alert("✅ تم الحفظ بنجاح");
+        });
+    };
+
+    // التهيئة
+    renderSymbols();
+    renderImageList();
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# قواعد البيانات ونسخها الاحتياطية
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+family_app.lock
+db_replica_backup_*/
+
+# إعدادات المستخدم والسحابة (سرية/شخصية)
+cloud_config.json
+app_settings.json
+theme_pref.json
+.env
+*.env
+
+# البيئات والاعتماديات
+venv/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+# map_frontend/dist/ يُضمَّن عمدًا كي تعمل الخريطة دون بناء على الجهاز الجديد
+build/
+
+# بيانات شخصية وتصديرات
+*.xlsx
+*.docx
+*.pdf
+persons.json
+locations.json
+reports/
+P/
+NewStructure/
+
+# سجلات وملفات مؤقتة ونسخ قديمة
+*.log
+debug_log.txt
+log.txt
+~$*
+*.bak
+* - Copy*
+BEFORE*
+BROKEN*
+.astria/

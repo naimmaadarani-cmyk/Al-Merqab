@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "theme_id": "light",
+  "name": "الفاتح",
+  "colors": {
+    "window_bg": "#F4F6F9",
+    "sidebar_bg": "#047857",
+    "card_bg": "#FFFFFF",
+    "input_bg": "#FFFFFF",
+    "text_primary": "#1E2A3A",
+    "text_secondary": "#64748B",
+    "accent": "#2563EB",
+    "success": "#10B981",
+    "danger": "#EF4444",
+    "warning": "#F59E0B",
+    "border": "#E2E8F0",
+    "card_border": "#047857"
+  }
+}
