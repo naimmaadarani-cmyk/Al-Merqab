@@ -673,9 +673,12 @@ class CloudSettingsPage(QWidget):
         self.current_connection_id = conn["id"]
         self._refresh_list(conn["id"])
         self._load_fields_into_form(conn)
-        self._set_status(
-            "اتصال جديد — اختر المزوّد من القائمة ثم املأ البيانات واحفظ",
-            "muted")
+        # الحفظ فورًا حتى لا يضيع الاتصال عند مغادرة الصفحة
+        if self._persist():
+            self._set_status("تمت إضافة الاتصال وحفظه ✅", "success")
+        else:
+            self._set_status("تعذّر حفظ الاتصال — تحقق من صلاحية الكتابة",
+                             "danger")
 
     def _remove_connection(self):
         if not self.current_connection_id:
@@ -875,6 +878,7 @@ class CloudSettingsPage(QWidget):
             "active_id": self.current_connection_id,
         })
         if not ok:
+            print("[cloud_settings] WARNING: فشل حفظ cloud_config.json")
             return False
         try:
             from database import db_manager
@@ -882,6 +886,36 @@ class CloudSettingsPage(QWidget):
         except Exception:
             pass
         return True
+
+    def _sync_form_into_memory(self):
+        """نسخ تعديلات النموذج للذاكرة دون الكتابة بقيم فارغة فوق محفوظة."""
+        if not self.current_connection_id:
+            return
+        conn = _cloud_cfg.get_connection(
+            {"connections": self.connections}, self.current_connection_id)
+        if not conn:
+            return
+        fields = PROVIDER_BY_ID.get(conn.get("provider"), {}).get("fields", [])
+        cfg = self._current_config()
+        if "url" in fields and not cfg.get("url"):
+            return
+        if "token" in fields and not cfg.get("token"):
+            return
+        for index, existing in enumerate(self.connections):
+            if existing.get("id") == self.current_connection_id:
+                cfg["id"] = self.current_connection_id
+                self.connections[index] = cfg
+                break
+
+    def hideEvent(self, event):
+        """حفظ تلقائي لأي تغييرات عند مغادرة صفحة الإعدادات."""
+        try:
+            if getattr(self, "connections", None) is not None:
+                self._sync_form_into_memory()
+                self._persist()
+        except Exception as exc:
+            print(f"[cloud_settings] auto-save skipped: {exc}")
+        super().hideEvent(event)
 
     def _test_connection(self):
         cfg = self._current_config()

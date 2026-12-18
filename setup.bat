@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo === Jozoor 1.0.1 - Setup ===
+echo === Jozoor 1.0.2 - Setup ===
 python -m venv venv
 if errorlevel 1 goto :err
 venv\Scripts\python.exe -m pip install --upgrade pip
