@@ -252,6 +252,12 @@ def main():
         """إغلاق جلسة القفل عند خروج التطبيق (يمنع رسالة «يعمل بالفعل»)."""
         global APP_LOCK
         try:
+            thread = getattr(app, "_initial_sync_thread", None)
+            if thread is not None and thread.isRunning():
+                thread.wait(2000)
+        except Exception:
+            pass
+        try:
             if APP_LOCK is not None:
                 APP_LOCK.unlock()
         except Exception:
@@ -327,15 +333,24 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     log("       [OK] setQuitOnLastWindowClosed(False)")
 
-    # ─── سحب أولي من السحابة قبل المستخدم/تسجيل الدخول ───
-    # يضمن وجود بيانات السحابة محليًا قبل أول استعلام، بدل انتظار أول عملية SQL
+    # ─── سحب أولي من السحابة في الخلفية (لا يُجمّد بدء التشغيل) ───
     try:
-        from database import db_manager as _dbm
-        _initial = _dbm.initial_sync()
-        if _initial.get("error"):
-            log(f"[WARN] Initial cloud sync: {_initial['error']}")
-        elif _initial.get("ok"):
-            log("[OK] Initial cloud sync completed")
+        from PyQt5.QtCore import QThread
+
+        class _InitialSyncThread(QThread):
+            def run(self):
+                try:
+                    from database import db_manager as _dbm
+                    result = _dbm.initial_sync()
+                    if result.get("error"):
+                        log(f"[WARN] Initial cloud sync: {result['error']}")
+                    elif result.get("ok"):
+                        log("[OK] Initial cloud sync completed")
+                except Exception as exc:
+                    log(f"[WARN] Initial cloud sync skipped: {exc}")
+
+        app._initial_sync_thread = _InitialSyncThread()
+        app._initial_sync_thread.start()
     except Exception as _e:
         log(f"[WARN] Initial cloud sync skipped: {_e}")
 

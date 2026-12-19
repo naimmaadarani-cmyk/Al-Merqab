@@ -129,15 +129,29 @@ def pull_all(local_db_path, url, token):
             "SELECT name FROM sqlite_master "
             "WHERE type='table' AND name NOT LIKE 'sqlite_%'", (), url, token)
         remote_names = {row[0] for row in remote_rows}
+        shared = [table for table in local_tables if table in remote_names]
+        if not shared:
+            conn.commit()
+            return 0
+        # كل الجداول في طلب HTTP واحد بدل طلب لكل جدول (تسريع كبير)
+        requests = [
+            {"type": "execute", "stmt": {"sql": f'SELECT * FROM "{table}"'}}
+            for table in shared
+        ]
+        results = _pipeline(url, token, requests)
         total = 0
-        for table in local_tables:
-            if table not in remote_names:
-                continue
-            cols, rows = query(f'SELECT * FROM "{table}"', (), url, token)
+        for table, item in zip(shared, results):
+            if item.get("type") != "ok":
+                raise RuntimeError(
+                    (item.get("error") or {}).get("message", "خطأ في السحابة"))
+            result = item["response"]["result"]
+            cols = [column.get("name") for column in result.get("cols", [])]
+            rows = [tuple(_from_hrana(value) for value in row)
+                    for row in result.get("rows", [])]
             if not cols:
                 continue
             conn.execute(f'DELETE FROM "{table}"')
-            collist = ",".join(f'"{c}"' for c in cols)
+            collist = ",".join(f'"{column}"' for column in cols)
             marks = ",".join("?" for _ in cols)
             if rows:
                 conn.executemany(
