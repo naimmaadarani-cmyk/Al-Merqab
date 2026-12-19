@@ -29,8 +29,11 @@ from ui.daccord_theme import map_color
 import os
 
 os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = (
-    "--disable-gpu "
-    "--disable-software-rasterizer "
+    "--enable-webgl "
+    "--ignore-gpu-blocklist "
+    "--use-gl=angle "
+    "--use-angle=swiftshader "
+    "--enable-unsafe-swiftshader "
     "--disable-web-security "
     "--no-sandbox "
     "--allow-file-access-from-files"

@@ -304,7 +304,14 @@ function startScene() {
   if (window._sceneStarted || !window.SCENE_DATA) return;
   window._sceneStarted = true;
   try { init(window.SCENE_DATA); }
-  catch (e) { el('notice').textContent = 'تعذّر تحميل بيانات المشهد: ' + e; }
+  catch (e) {
+    var message = String((e && e.message) || e);
+    if (/webgl|context/i.test(message)) {
+      el('notice').textContent = 'تعذّر تفعيل الرسم ثلاثي الأبعاد (WebGL) على هذا الجهاز. جرّب تحديث تعريفات الرسوم أو إعادة تشغيل البرنامج.';
+    } else {
+      el('notice').textContent = 'تعذّر تحميل بيانات المشهد: ' + message;
+    }
+  }
 }
 window.startScene = startScene;
 
