@@ -298,14 +298,26 @@ function init(data) {
   animate();
 }
 
-new QWebChannel(qt.webChannelTransport, function (channel) {
-  bridge = channel.objects.bridge;
-  try {
-    var raw = bridge.getSceneData();
-    var parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
-    init(parsed);
+/* البيانات تُحقن من Python في window.SCENE_DATA بعد اكتمال تحميل الصفحة.
+   الجسر يُستخدم فقط لاستدعاء openPerson بأمان. */
+function startScene() {
+  if (window._sceneStarted || !window.SCENE_DATA) return;
+  window._sceneStarted = true;
+  try { init(window.SCENE_DATA); }
+  catch (e) { el('notice').textContent = 'تعذّر تحميل بيانات المشهد: ' + e; }
+}
+window.startScene = startScene;
+
+try {
+  new QWebChannel(qt.webChannelTransport, function (channel) {
+    bridge = channel.objects.bridge;
+    startScene();
+  });
+} catch (e) {
+  startScene();
+}
+setTimeout(function () {
+  if (!window._sceneStarted) {
+    el('notice').textContent = 'تعذّر تحميل بيانات المشهد: لم تصل البيانات من البرنامج';
   }
-  catch (e) {
-    el('notice').textContent = 'تعذّر تحميل بيانات المشهد: ' + e;
-  }
-});
+}, 8000);

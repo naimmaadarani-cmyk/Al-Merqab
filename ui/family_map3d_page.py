@@ -194,6 +194,7 @@ class FamilyMap3DPage(QWidget):
             self._bridge = _Bridge(self)
             self._channel.registerObject("bridge", self._bridge)
             self.web.page().setWebChannel(self._channel)
+            self.web.loadFinished.connect(self._inject_scene_data)
             self.web.setUrl(QUrl.fromLocalFile(str(ASSETS / "index.html")))
             layout.addWidget(self.web, 1)
         else:
@@ -201,6 +202,20 @@ class FamilyMap3DPage(QWidget):
             fallback = QLabel("⚠️ QtWebEngine غير متاح — لا يمكن عرض الخريطة ثلاثية الأبعاد.")
             apply_local_style(fallback, f"color: {COLORS['danger']}; padding: 20px;")
             layout.addWidget(fallback, 1)
+
+    def _inject_scene_data(self, ok=True):
+        """حقن البيانات مباشرة في الصفحة (يتجنب تحويلات QWebChannel)."""
+        if not ok or self.web is None:
+            return
+        try:
+            payload = json.dumps(self.scene_data(), ensure_ascii=False)
+            script = (
+                "window.SCENE_DATA = " + payload + ";"
+                "if (window.startScene) { window.startScene(); }"
+            )
+            self.web.page().runJavaScript(script)
+        except Exception as exc:
+            print(f"[family_map3d] inject data failed: {exc}")
 
     def scene_data(self) -> dict:
         settings = load_settings()
