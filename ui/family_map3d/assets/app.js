@@ -11,6 +11,7 @@ function cssVars(theme) {
   root.style.setProperty('--panel', theme.panel || '#FFFFFF');
   root.style.setProperty('--text', theme.text || '#1E2A3A');
   root.style.setProperty('--border', theme.border || '#CBD5E1');
+  root.style.setProperty('--accent', theme.accent || '#065F46');
 }
 
 function labelSprite(text, scale) {
@@ -107,7 +108,7 @@ function buildRelations() {
   (DATA.relationships || []).forEach(function (rel) {
     var a = byId[rel.source], b = byId[rel.target];
     if (!a || !b) return;
-    makeLine(a, b, rel.type, false);
+    makeLine(a, b, rel.type, rel.type === 'influence');
   });
   // مفتاح «له نفوذ عليه» محجوز بلا بيانات: لا تُرسم خطوط قبل توفرها.
 }
@@ -129,40 +130,54 @@ function updateLines() {
   });
 }
 
+var activeStatuses = {}, activeRegions = {};
+
+function makeChip(container, text, onClick, active) {
+  var button = document.createElement('button');
+  button.className = 'chip' + (active ? ' active' : '');
+  button.textContent = text;
+  button.addEventListener('click', function () {
+    button.classList.toggle('active');
+    onClick(button.classList.contains('active'));
+  });
+  container.appendChild(button);
+  return button;
+}
+
 function buildControls() {
-  var region = el('regionFilter');
-  (DATA.regions || []).forEach(function (r) {
-    var opt = document.createElement('option'); opt.value = r; opt.textContent = r; region.appendChild(opt);
+  (DATA.regions || []).forEach(function (region) {
+    makeChip(el('regionChips'), region, function (on) {
+      activeRegions[region] = on; applyFilters(true);
+    }, false);
   });
-  var toggles = el('relationToggles');
+
+  var usedStatuses = {};
+  personMeshes.forEach(function (item) { usedStatuses[item.mesh.userData.status] = true; });
+  Object.keys(usedStatuses).forEach(function (key) {
+    var label = (DATA.status_labels && DATA.status_labels[key]) || key;
+    makeChip(el('statusChips'), label, function (on) {
+      activeStatuses[key] = on; applyFilters(true);
+    }, false);
+  });
+
   Object.keys(linesByType).forEach(function (type) {
-    var label = document.createElement('label');
-    var box = document.createElement('input'); box.type = 'checkbox'; box.checked = true;
-    box.dataset.type = type;
-    box.addEventListener('change', function () {
-      linesByType[type].forEach(function (line) { line.visible = box.checked; });
-    });
-    label.appendChild(box);
-    label.appendChild(document.createTextNode(DATA.relation_labels[type] || type));
-    toggles.appendChild(label);
+    makeChip(el('relationChips'), DATA.relation_labels[type] || type, function (on) {
+      linesByType[type].forEach(function (line) { line.visible = on; });
+    }, true);
   });
-  var influence = document.createElement('label');
-  var ib = document.createElement('input'); ib.type = 'checkbox';
-  influence.appendChild(ib);
-  influence.appendChild(document.createTextNode('له نفوذ عليه (لا توجد بيانات)'));
-  toggles.appendChild(influence);
 
   var legend = el('legend');
   var html = '<h4>مفتاح الألوان</h4>';
-  Object.keys(DATA.status_labels || {}).forEach(function (key) {
-    var c = (DATA.config.person_colors && DATA.config.person_colors[key]) || '#10B981';
-    html += '<div class="legend-item"><span class="dot" style="background:' + c + '"></span>' + DATA.status_labels[key] + '</div>';
+  Object.keys(usedStatuses).forEach(function (key) {
+    var color = (DATA.config.person_colors && DATA.config.person_colors[key]) || '#94A3B8';
+    var label = (DATA.status_labels && DATA.status_labels[key]) || key;
+    html += '<div class="legend-item"><span class="dot" style="background:' + color + '"></span>' + label + '</div>';
   });
   Object.keys(linesByType).forEach(function (type) {
-    var c = (DATA.config.relation_colors && DATA.config.relation_colors[type]) || '#F59E0B';
-    html += '<div class="legend-item"><span class="line" style="border-color:' + c + '"></span>' + (DATA.relation_labels[type] || type) + '</div>';
+    var color = (DATA.config.relation_colors && DATA.config.relation_colors[type]) || '#F59E0B';
+    var dashed = (type === 'influence') ? ' dashed' : '';
+    html += '<div class="legend-item"><span class="line' + dashed + '" style="border-color:' + color + '"></span>' + (DATA.relation_labels[type] || type) + '</div>';
   });
-  html += '<div class="legend-item"><span class="line dashed" style="border-color:#8B5CF6"></span>له نفوذ عليه</div>';
   legend.innerHTML = html;
   el('stats').textContent = 'العائلات: ' + DATA.stats.families + ' | الأشخاص: ' + DATA.stats.people + ' | العلاقات: ' + DATA.stats.relationships;
 }
@@ -171,14 +186,16 @@ function applyFilters(focus) {
   var pn = el('searchPerson').value.trim();
   var fn = el('searchFamily').value.trim();
   var rn = el('searchReg').value.trim();
-  var region = el('regionFilter').value;
+  var regionOn = Object.keys(activeRegions).filter(function (key) { return activeRegions[key]; });
+  var statusOn = Object.keys(activeStatuses).filter(function (key) { return activeStatuses[key]; });
   var first = null;
   personMeshes.forEach(function (item) {
     var u = item.mesh.userData;
     var ok = (!pn || u.name.indexOf(pn) >= 0) &&
              (!fn || u.family.indexOf(fn) >= 0) &&
              (!rn || String(u.registry).indexOf(rn) >= 0) &&
-             (!region || u.region === region);
+             (!regionOn.length || regionOn.indexOf(u.region) >= 0) &&
+             (!statusOn.length || statusOn.indexOf(u.status) >= 0);
     item.mesh.visible = ok;
     if (ok && !first) first = item.mesh;
   });
@@ -191,14 +208,56 @@ function applyFilters(focus) {
   el('notice').style.display = 'none';
 }
 
-function setupEvents() {
-  ['searchPerson', 'searchFamily', 'searchReg', 'regionFilter'].forEach(function (id) {
-    el(id).addEventListener('input', function () { applyFilters(true); });
-    el(id).addEventListener('change', function () { applyFilters(true); });
+function navigate(dx, dy, dz) {
+  controls.target.x += dx; controls.target.y += dy; controls.target.z += dz;
+  camera.position.x += dx; camera.position.y += dy; camera.position.z += dz;
+  controls.update();
+}
+function zoomBy(factor) {
+  var offset = camera.position.clone().sub(controls.target).multiplyScalar(factor);
+  camera.position.copy(controls.target).add(offset);
+  controls.update();
+}
+function clearAllFilters() {
+  ['searchPerson', 'searchFamily', 'searchReg'].forEach(function (id) { el(id).value = ''; });
+  Object.keys(activeRegions).forEach(function (key) { activeRegions[key] = false; });
+  Object.keys(activeStatuses).forEach(function (key) { activeStatuses[key] = false; });
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
+    chip.classList.remove('active');
   });
+  Object.keys(linesByType).forEach(function (type) {
+    linesByType[type].forEach(function (line) { line.visible = true; });
+  });
+  Array.prototype.forEach.call(el('relationChips').children, function (chip) {
+    chip.classList.add('active');
+  });
+  applyFilters(false);
+}
+
+function setupEvents() {
+  ['searchPerson', 'searchFamily', 'searchReg'].forEach(function (id) {
+    el(id).addEventListener('input', function () { applyFilters(true); });
+  });
+  el('clearFiltersBtn').addEventListener('click', clearAllFilters);
   el('resetBtn').addEventListener('click', function () {
-    ['searchPerson', 'searchFamily', 'searchReg', 'regionFilter'].forEach(function (id) { el(id).value = ''; });
-    applyFilters(false); controls.reset();
+    clearAllFilters(); controls.reset();
+  });
+  el('leftBtn').addEventListener('click', function () { navigate(-4, 0, 0); });
+  el('rightBtn').addEventListener('click', function () { navigate(4, 0, 0); });
+  el('upBtn').addEventListener('click', function () { navigate(0, 4, 0); });
+  el('downBtn').addEventListener('click', function () { navigate(0, -4, 0); });
+  el('zoomInBtn').addEventListener('click', function () { zoomBy(0.82); });
+  el('zoomOutBtn').addEventListener('click', function () { zoomBy(1.22); });
+  window.addEventListener('keydown', function (event) {
+    var key = event.key;
+    if (key === 'ArrowLeft') navigate(-4, 0, 0);
+    else if (key === 'ArrowRight') navigate(4, 0, 0);
+    else if (key === 'ArrowUp') navigate(0, 4, 0);
+    else if (key === 'ArrowDown') navigate(0, -4, 0);
+    else if (key === '+' || key === '=') zoomBy(0.82);
+    else if (key === '-') zoomBy(1.22);
+    else return;
+    event.preventDefault();
   });
   el('pauseBtn').addEventListener('click', function () {
     paused = !paused;

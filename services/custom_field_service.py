@@ -282,6 +282,11 @@ class CustomFieldService:
         clean = {k: v for k, v in data.items() if k in allowed}
         if not clean:
             return False
+        definition = self.get_definition(field_id)
+        core = self._is_core_field(definition)
+        if core and "is_active" in clean and not clean["is_active"]:
+            print("[custom_field_service] لا يمكن تعطيل حقل «النفوذ» الأساسي")
+            return False
         if "field_key" in clean:
             clean["field_key"] = str(clean["field_key"] or "").strip().lower()
             if not clean["field_key"]:
@@ -310,7 +315,17 @@ class CustomFieldService:
         )
         return True
 
+    @staticmethod
+    def _is_core_field(definition) -> bool:
+        if not definition:
+            return False
+        return (definition.get("field_label") == "النفوذ"
+                or definition.get("field_key") == "cf_2")
+
     def delete_definition(self, field_id: int) -> bool:
+        if self._is_core_field(self.get_definition(field_id)):
+            print("[custom_field_service] لا يمكن حذف حقل «النفوذ» الأساسي")
+            return False
         try:
             db.execute("DELETE FROM custom_field_values WHERE field_id=?",
                        (field_id,))

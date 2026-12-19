@@ -224,6 +224,7 @@ class FamilyMap3DPage(QWidget):
             "text": COLORS.get("text", "#1E2A3A"),
             "border": COLORS.get("border", "#CBD5E1"),
             "bg": COLORS.get("bg", "#F1F5F9"),
+            "accent": COLORS.get("primary", "#065F46"),
         }
         result = dict(self.data)
         result["config"] = {

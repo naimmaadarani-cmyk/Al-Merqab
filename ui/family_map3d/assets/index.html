@@ -13,8 +13,18 @@
     <input id="searchPerson" type="text" placeholder="🔍 بحث بالاسم" />
     <input id="searchFamily" type="text" placeholder="🏠 بحث بالعائلة" />
     <input id="searchReg" type="text" placeholder="🔢 رقم السجل" />
-    <select id="regionFilter"><option value="">كل المناطق</option></select>
-    <button id="resetBtn">↩️ إعادة الضبط</button>
+    <button id="clearFiltersBtn">🧹 مسح الفلاتر</button>
+  </div>
+  <div class="row" id="regionChips"></div>
+  <div class="row" id="statusChips"></div>
+  <div class="row" id="relationChips"></div>
+  <div class="row" id="navRow">
+    <button id="leftBtn">⬅️</button>
+    <button id="rightBtn">➡️</button>
+    <button id="upBtn">⬆️</button>
+    <button id="downBtn">⬇️</button>
+    <button id="zoomInBtn">➕ تكبير</button>
+    <button id="zoomOutBtn">➖ تصغير</button>
     <button id="pauseBtn">⏸️ إيقاف الحركة</button>
     <select id="speedSel">
       <option value="0">بدون دوران</option>
@@ -22,8 +32,8 @@
       <option value="0.15" selected>بطيء</option>
       <option value="0.35">متوسط</option>
     </select>
+    <button id="resetBtn">↩️ إعادة الضبط</button>
   </div>
-  <div class="row" id="relationToggles"></div>
 </div>
 
 <div id="legend"></div>

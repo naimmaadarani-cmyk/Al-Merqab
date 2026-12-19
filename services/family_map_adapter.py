@@ -6,9 +6,12 @@ family_map_adapter.py — تحويل بيانات البرنامج الحقيق�
 relationship_service وطبقة db الموجودة، ويُنتج بنية وسيطة للعرض.
 """
 
+import re
+
 from database.db_manager import db
 from services.family_service import family_service
 from services.relationship_service import relationship_service
+from services.custom_field_service import custom_field_service
 
 STATUS_LABELS = {
     "team": "عضو الفريق",
@@ -41,6 +44,22 @@ def _status_of(person: dict) -> str:
     return "other"
 
 
+def _resolve_person(token, all_people):
+    """تحلّل قيمة حقل «النفوذ» إلى معرّف شخص موجود فعلًا."""
+    text = str(token or "").strip()
+    if not text:
+        return None
+    if text.isdigit():
+        person_id = int(text)
+        return person_id if person_id in all_people else None
+    lowered = text.lower()
+    for person_id, person in all_people.items():
+        name = str(person.get("full_name") or "").strip().lower()
+        if name and name == lowered:
+            return person_id
+    return None
+
+
 def _relation_rows():
     """العلاقات المخزّنة فعليًا باتجاهها الأصلي."""
     try:
@@ -68,16 +87,38 @@ def build_scene_data() -> dict:
     families = []
     all_people = {}
     reg_map = family_service.get_all_registration_numbers()
+    definitions = custom_field_service.list_definitions()
+    classification_id = next((
+        item["id"] for item in definitions
+        if item.get("field_label") == "التصنيف"
+        or item.get("field_key") == "cf_1"), None)
+    influence_id = next((
+        item["id"] for item in definitions
+        if item.get("field_label") == "النفوذ"
+        or item.get("field_key") == "cf_2"), None)
+    custom_values = custom_field_service.get_all_values_map()
+    status_labels = dict(STATUS_LABELS)
 
     for family in family_service.list_all():
         fid = family["id"]
         registries = []
-        numbers = reg_map.get(fid) or ["—"]
+        numbers = list(reg_map.get(fid) or [])
+        # الأشخاص بلا رقم سجل مجموعة مستقلة تحت "—" ولا يُسقطون من المشهد
+        if family_service.get_members_by_reg(fid, "—"):
+            numbers.append("—")
+        if not numbers:
+            numbers = ["—"]
         for number in numbers:
             members = family_service.get_members_by_reg(fid, number)
             people = []
             for member in members:
                 status = _status_of(member)
+                if classification_id:
+                    classification = (custom_values.get(member["id"], {})
+                                      or {}).get(classification_id)
+                    if classification and str(classification).strip():
+                        status = str(classification).strip()
+                        status_labels.setdefault(status, status)
                 people.append({
                     "id": member["id"],
                     "name": member["full_name"],
@@ -139,6 +180,31 @@ def build_scene_data() -> dict:
                 "direction": "out",
             })
 
+    # علاقة «له نفوذ عليه» من حقل النفوذ المخصّص (بيانات حقيقية فقط)
+    if influence_id:
+        for source_id, values in custom_values.items():
+            if source_id not in all_people:
+                continue
+            raw = (values or {}).get(influence_id)
+            if not raw:
+                continue
+            for token in re.split(r"[,،;؛]+", str(raw)):
+                target = _resolve_person(token, all_people)
+                if not target or target == source_id:
+                    continue
+                key = (source_id, target, "influence")
+                if key in seen:
+                    continue
+                seen.add(key)
+                relationships.append({
+                    "id": f"influence_{source_id}_{target}",
+                    "source": source_id,
+                    "target": target,
+                    "type": "influence",
+                    "label": RELATION_LABELS["influence"],
+                    "direction": "out",
+                })
+
     regions = sorted({
         person["region"] for person in all_people.values() if person.get("region")
     })
@@ -146,7 +212,7 @@ def build_scene_data() -> dict:
         "families": families,
         "relationships": relationships,
         "regions": regions,
-        "status_labels": STATUS_LABELS,
+        "status_labels": status_labels,
         "relation_labels": RELATION_LABELS,
         "stats": {
             "families": len(families),
