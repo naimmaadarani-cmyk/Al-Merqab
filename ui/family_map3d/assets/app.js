@@ -12,6 +12,9 @@ function cssVars(theme) {
   root.style.setProperty('--text', theme.text || '#1E2A3A');
   root.style.setProperty('--border', theme.border || '#CBD5E1');
   root.style.setProperty('--accent', theme.accent || '#065F46');
+  root.style.setProperty('--legend-bg', theme.legend_bg || 'rgba(255,255,255,.9)');
+  root.style.setProperty('--legend-border', theme.legend_border || 'rgba(212,175,55,.6)');
+  root.style.setProperty('--legend-text', theme.text || '#1E2A3A');
 }
 
 function labelSprite(text, scale) {

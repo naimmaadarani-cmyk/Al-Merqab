@@ -36,9 +36,14 @@ ASSETS = Path(__file__).resolve().parent / "family_map3d" / "assets"
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "family_map_settings.json"
 
 DEFAULT_PERSON_COLORS = {
-    "team": "#F59E0B", "single": "#3B82F6", "married": "#10B981",
-    "divorced": "#F97316", "widowed": "#8B5CF6", "male": "#0EA5E9",
-    "female": "#EC4899", "other": "#94A3B8",
+    "team": "#F59E0B",
+    "single_male": "#3B82F6",     # أعزب — أزرق
+    "married_male": "#10B981",    # متزوج — أخضر
+    "single_female": "#EC4899",   # عزباء — زهري
+    "married_female": "#8B5CF6",  # متزوجة — أرجواني
+    "single": "#3B82F6", "married": "#10B981",
+    "divorced": "#F97316", "widowed": "#A855F7",
+    "male": "#0EA5E9", "female": "#EC4899", "other": "#94A3B8",
 }
 DEFAULT_RELATION_COLORS = {
     "parent": "#10B981", "father": "#059669", "mother": "#14B8A6",
@@ -278,6 +283,12 @@ class FamilyMap3DPage(QWidget):
             "bg": COLORS.get("bg", "#F1F5F9"),
             "accent": COLORS.get("primary", "#065F46"),
         }
+        theme["legend_border"] = "rgba(212,175,55,.6)"
+        theme["legend_bg"] = (
+            "linear-gradient(135deg, rgba(17,24,39,.9), rgba(6,78,59,.75))"
+            if dark else
+            "linear-gradient(135deg, rgba(255,255,255,.93), rgba(241,245,249,.85))"
+        )
         if dark:
             theme.update({
                 "panel": "#111827", "text": "#F9FAFB",

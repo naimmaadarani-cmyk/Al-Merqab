@@ -2,7 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 
-echo === Jozoor 1.1.7 - Setup ===
+echo === Jozoor 1.1.8 - Setup ===
 if not exist "venv\Scripts\python.exe" python -m venv venv
 if errorlevel 1 goto :err
 

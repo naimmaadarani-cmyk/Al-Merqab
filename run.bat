@@ -9,7 +9,7 @@ start "" "venv\Scripts\pythonw.exe" "main.pyw"
 exit /b 0
 
 :setup
-echo [Jozoor 1.1.7] First run: creating venv and installing requirements...
+echo [Jozoor 1.1.8] First run: creating venv and installing requirements...
 python -m venv venv
 if errorlevel 1 goto :err
 venv\Scripts\python.exe -m pip install --upgrade pip

@@ -15,10 +15,14 @@ from services.custom_field_service import custom_field_service
 
 STATUS_LABELS = {
     "team": "عضو الفريق",
-    "single": "أعزب",
-    "married": "متزوج",
-    "divorced": "مطلق",
-    "widowed": "أرمل",
+    "single_male": "أعزب",
+    "married_male": "متزوج",
+    "single_female": "عزباء",
+    "married_female": "متزوجة",
+    "single": "أعزب (بدون جنس)",
+    "married": "متزوج/ة (بدون جنس)",
+    "divorced": "مطلق/ة",
+    "widowed": "أرمل/ة",
     "male": "ذكر",
     "female": "أنثى",
     "other": "غير محدد",
@@ -52,9 +56,11 @@ def _status_of(person: dict) -> str:
     if person.get("is_team_member"):
         return "team"
     marital = (person.get("marital_status") or "").strip()
+    gender = (person.get("gender") or "").strip()
+    if marital in ("single", "married") and gender in ("male", "female"):
+        return f"{marital}_{gender}"
     if marital in ("single", "married", "divorced", "widowed"):
         return marital
-    gender = (person.get("gender") or "").strip()
     if gender in ("male", "female"):
         return gender
     return "other"
