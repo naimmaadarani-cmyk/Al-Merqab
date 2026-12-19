@@ -204,6 +204,7 @@ from ui.main_window_excel_editor import PersonExcelEditorDialog
 from ui.event_layout_page import EventLayoutsPage
 from ui.event_geo_layout_page import EventGeoLayoutsPage
 from ui.cloud_settings_page import CloudSettingsPage
+from ui.family_map3d_page import FamilyMap3DPage
 
 from ui.welcome_overlay import WelcomeOverlay
 
@@ -1045,6 +1046,7 @@ class MainWindow(QMainWindow):
         c = add_section("section_families", "🏠", "دليل العائلات")
         add_sub_page(c, "families", "🏠", "العائلات")
         add_sub_page(c, "tree",     "🌳", "شجرة العائلات")
+        add_sub_page(c, "family_map3d", "🌐", "خريطة العائلات ثلاثية الأبعاد")
 
         add_page("link", "🧲", "الربط التلقائي")
 
@@ -1733,6 +1735,10 @@ class MainWindow(QMainWindow):
         self.cloud_settings_page._main_window = self
         self.stack.addWidget(self.cloud_settings_page)   # 14
 
+        # صفحة خريطة العائلات والعلاقات ثلاثية الأبعاد
+        self.family_map3d_page = FamilyMap3DPage(self)
+        self.stack.addWidget(self.family_map3d_page)     # 15
+
         # ─── تسجيل الصفحات ذات الألوان المرسومة يدويًا لتُحدَّث مع الثيم ───
         try:
             from ui.themes.core.theme_applier import (
@@ -1774,6 +1780,7 @@ class MainWindow(QMainWindow):
             "team": 11, "event_layouts": 12,
             "event_geo_layouts": 13,
             "cloud_settings": 14,
+            "family_map3d": 15,
         }[key]
         self.stack.setCurrentIndex(index)
         self._current_page = key
@@ -1782,6 +1789,7 @@ class MainWindow(QMainWindow):
             "persons":  "👥  الأشخاص",
             "families": "🏠  العائلات",
             "tree":     "🌳  شجرة العائلات",
+            "family_map3d": "🌐  خريطة العائلات ثلاثية الأبعاد",
             "map":      "🗺️  خريطة العناوين",
             "groups":   "🎯  المجموعات",
             "roles":    "🎭  الأدوار والمهام",
@@ -1861,6 +1869,11 @@ class MainWindow(QMainWindow):
                     self.cloud_settings_page.reload()
                 except Exception as e:
                     print(f"[switch_page cloud_settings reload] {e}")
+            elif key == "family_map3d":
+                try:
+                    self.family_map3d_page.reload_data()
+                except Exception as e:
+                    print(f"[switch_page family_map3d reload] {e}")
         except Exception:
             import traceback
             traceback.print_exc()

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8" />
+<title>خريطة العائلات ثلاثية الأبعاد</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="toolbar">
+  <div class="row">
+    <input id="searchPerson" type="text" placeholder="🔍 بحث بالاسم" />
+    <input id="searchFamily" type="text" placeholder="🏠 بحث بالعائلة" />
+    <input id="searchReg" type="text" placeholder="🔢 رقم السجل" />
+    <select id="regionFilter"><option value="">كل المناطق</option></select>
+    <button id="resetBtn">↩️ إعادة الضبط</button>
+    <button id="pauseBtn">⏸️ إيقاف الحركة</button>
+    <select id="speedSel">
+      <option value="0">بدون دوران</option>
+      <option value="0.05">بطيء جدًا</option>
+      <option value="0.15" selected>بطيء</option>
+      <option value="0.35">متوسط</option>
+    </select>
+  </div>
+  <div class="row" id="relationToggles"></div>
+</div>
+
+<div id="legend"></div>
+<div id="stats"></div>
+<div id="hoverLabel"></div>
+<div id="notice">جارٍ تحميل المشهد...</div>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
