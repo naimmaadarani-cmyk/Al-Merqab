@@ -300,7 +300,11 @@ function init(data) {
 
 new QWebChannel(qt.webChannelTransport, function (channel) {
   bridge = channel.objects.bridge;
-  try { init(JSON.parse(bridge.getSceneData())); }
+  try {
+    var raw = bridge.getSceneData();
+    var parsed = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+    init(parsed);
+  }
   catch (e) {
     el('notice').textContent = 'تعذّر تحميل بيانات المشهد: ' + e;
   }
