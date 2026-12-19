@@ -99,41 +99,76 @@ class _Bridge(QObject):
         self.page.open_person(person_id)
 
 
+def _contrast_text(hex_color):
+    """نص أسود على الألوان الفاتحة وأبيض على الألوان الداكنة."""
+    color = QColor(hex_color)
+    if not color.isValid():
+        return "#FFFFFF"
+    lightness = (0.299 * color.red() + 0.587 * color.green()
+                 + 0.114 * color.blue())
+    return "#000000" if lightness > 150 else "#FFFFFF"
+
+
 class ColorsDialog(QDialog):
-    """تعديل ألوان تصنيفات الأشخاص وأنواع العلاقات من واجهة الصفحة."""
+    """تعديل ألوان تصنيفات الأشخاص وأنواع العلاقات: 4 ألوان في كل صف."""
+
+    COLUMNS = 4
 
     def __init__(self, parent, settings):
         super().__init__(parent)
         self.setWindowTitle("🎨 ألوان الخريطة")
+        try:
+            from ui import theme_manager
+            dark = theme_manager.current() in ("dark", "daccord")
+        except Exception:
+            dark = False
+        text_color = "#FFFFFF" if dark else "#111827"
+        panel = "#1F2937" if dark else "#FFFFFF"
+        border = "#4B5563" if dark else "#CBD5E1"
+        self.setStyleSheet(f"""
+            QDialog {{ background:{panel}; color:{text_color}; }}
+            QLabel {{ color:{text_color}; font-weight:bold; }}
+            QPushButton {{
+                color:{text_color}; background:transparent;
+                border:1px solid {border}; border-radius:6px; padding:5px;
+            }}
+        """)
         self.settings = {
             "person_colors": dict(settings["person_colors"]),
             "relation_colors": dict(settings["relation_colors"]),
         }
         grid = QGridLayout(self)
-        row = 0
-        grid.addWidget(QLabel("تصنيف الشخص"), row, 0)
-        grid.addWidget(QLabel("اللون"), row, 1)
-        row += 1
-        for key, label in STATUS_LABELS.items():
-            grid.addWidget(QLabel(label), row, 0)
-            button = QPushButton(self.settings["person_colors"].get(key, "#10B981"))
-            button.clicked.connect(
-                lambda _, k=key, b=button: self._pick("person_colors", k, b))
-            grid.addWidget(button, row, 1)
-            row += 1
-        grid.addWidget(QLabel("نوع العلاقة"), row, 0)
-        grid.addWidget(QLabel("اللون"), row, 1)
-        row += 1
-        for key, label in RELATION_LABELS.items():
-            grid.addWidget(QLabel(label), row, 0)
-            button = QPushButton(self.settings["relation_colors"].get(key, "#F59E0B"))
-            button.clicked.connect(
-                lambda _, k=key, b=button: self._pick("relation_colors", k, b))
-            grid.addWidget(button, row, 1)
-            row += 1
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(8)
+        row = self._add_group(
+            grid, 0, "تصنيف الشخص", STATUS_LABELS,
+            self.settings["person_colors"], "person_colors", "#10B981")
+        row = self._add_group(
+            grid, row + 1, "نوع العلاقة", RELATION_LABELS,
+            self.settings["relation_colors"], "relation_colors", "#F59E0B")
         save = QPushButton("💾 حفظ")
         save.clicked.connect(self.accept)
-        grid.addWidget(save, row, 0, 1, 2)
+        grid.addWidget(save, row + 1, 0, 1, self.COLUMNS * 2)
+
+    def _add_group(self, grid, start_row, heading, labels, values,
+                   group, fallback):
+        title = QLabel(heading)
+        grid.addWidget(title, start_row, 0, 1, self.COLUMNS * 2)
+        row = start_row + 1
+        for index, (key, label) in enumerate(labels.items()):
+            column = (index % self.COLUMNS) * 2
+            if index and index % self.COLUMNS == 0:
+                row += 1
+            grid.addWidget(QLabel(label), row, column)
+            value = values.get(key, fallback)
+            button = QPushButton(value)
+            button.setStyleSheet(
+                f"background:{value};color:{_contrast_text(value)};"
+                "border-radius:6px;padding:5px;")
+            button.clicked.connect(
+                lambda _, k=key, b=button: self._pick(group, k, b))
+            grid.addWidget(button, row, column + 1)
+        return row + 1
 
     def _pick(self, group, key, button):
         color = QColorDialog.getColor(
@@ -142,7 +177,9 @@ class ColorsDialog(QDialog):
             value = color.name()
             self.settings[group][key] = value
             button.setText(value)
-            button.setStyleSheet(f"background:{value};color:white;")
+            button.setStyleSheet(
+                f"background:{value};color:{_contrast_text(value)};"
+                "border-radius:6px;padding:5px;")
 
     def values(self):
         return self.settings
@@ -229,6 +266,11 @@ class FamilyMap3DPage(QWidget):
 
     def scene_data(self) -> dict:
         settings = load_settings()
+        try:
+            from ui import theme_manager
+            dark = theme_manager.current() in ("dark", "daccord")
+        except Exception:
+            dark = False
         theme = {
             "panel": COLORS.get("card", "#FFFFFF"),
             "text": COLORS.get("text", "#1E2A3A"),
@@ -236,6 +278,12 @@ class FamilyMap3DPage(QWidget):
             "bg": COLORS.get("bg", "#F1F5F9"),
             "accent": COLORS.get("primary", "#065F46"),
         }
+        if dark:
+            theme.update({
+                "panel": "#111827", "text": "#F9FAFB",
+                "border": "#374151", "bg": "#0B1220",
+                "accent": "#34D399",
+            })
         result = dict(self.data)
         result["config"] = {
             "person_colors": settings["person_colors"],
