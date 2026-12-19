@@ -41,9 +41,19 @@ DEFAULT_PERSON_COLORS = {
     "female": "#EC4899", "other": "#94A3B8",
 }
 DEFAULT_RELATION_COLORS = {
-    "parent": "#10B981", "sibling": "#3B82F6", "spouse": "#EF4444",
-    "influence": "#8B5CF6",
+    "parent": "#10B981", "father": "#059669", "mother": "#14B8A6",
+    "son": "#22C55E", "daughter": "#4ADE80", "brother": "#3B82F6",
+    "sister": "#60A5FA", "grandfather": "#0F766E", "grandmother": "#2DD4BF",
+    "grandson": "#84CC16", "granddaughter": "#A3E635",
+    "uncle": "#F59E0B", "aunt": "#FBBF24", "cousin": "#FB923C",
+    "nephew": "#F97316", "niece": "#FDBA74", "sibling": "#3B82F6",
+    "spouse": "#EF4444", "influence": "#8B5CF6", "family": "#065F46",
 }
+
+DEFAULT_FAMILY_COLORS = [
+    "#0EA5E9", "#F59E0B", "#EC4899", "#8B5CF6",
+    "#10B981", "#EF4444", "#14B8A6", "#F97316",
+]
 
 
 def load_settings() -> dict:
@@ -230,6 +240,7 @@ class FamilyMap3DPage(QWidget):
         result["config"] = {
             "person_colors": settings["person_colors"],
             "relation_colors": settings["relation_colors"],
+            "family_colors": DEFAULT_FAMILY_COLORS,
             "theme": theme,
         }
         return result

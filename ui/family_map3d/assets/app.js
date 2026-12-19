@@ -39,6 +39,11 @@ function personMaterial(status) {
   return personMaterials[status];
 }
 
+function familyColor(index) {
+  var palette = DATA.config.family_colors || [];
+  return palette.length ? palette[index % palette.length] : '#0EA5E9';
+}
+
 function buildFamilies() {
   var families = DATA.families || [];
   var count = Math.max(1, families.length);
@@ -48,9 +53,21 @@ function buildFamilies() {
     var group = new THREE.Group();
     group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
     scene.add(group);
-    group.add(labelSprite(fam.name, 2.2));
+    var color = familyColor(fi);
+    var sphere = new THREE.Mesh(
+      new THREE.SphereGeometry(3, 24, 16),
+      new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9 })
+    );
+    sphere.position.y = 0.4;
+    group.add(sphere);
+    var familyLabel = labelSprite(fam.name, 2.0);
+    familyLabel.position.set(0, 0.4, 3.1);
+    group.add(familyLabel);
     group.scale.setScalar(0.001);
-    familyGroups.push({ group: group, revealAt: 150 + fi * 90 });
+    familyGroups.push({
+      group: group, sphere: sphere, color: color, people: [],
+      revealAt: 150 + fi * 90
+    });
 
     var regs = fam.registries || [];
     regs.forEach(function (reg, ri) {
@@ -79,6 +96,7 @@ function buildFamilies() {
         };
         mesh.scale.setScalar(0.001);
         rg.add(mesh);
+        familyGroups[fi].people.push(mesh);
         personMeshes.push({ mesh: mesh, revealAt: 1000 + fi * 40 + ri * 60 + pi * 8 });
       });
     });
@@ -110,7 +128,48 @@ function buildRelations() {
     if (!a || !b) return;
     makeLine(a, b, rel.type, rel.type === 'influence');
   });
-  // مفتاح «له نفوذ عليه» محجوز بلا بيانات: لا تُرسم خطوط قبل توفرها.
+}
+
+function makeFamilyLine(personMesh, familySphere, color) {
+  var geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  var material = new THREE.LineBasicMaterial({
+    color: color, transparent: true, opacity: 0, depthWrite: false
+  });
+  var line = new THREE.Line(geometry, material);
+  line.userData = { a: personMesh, b: familySphere, type: 'family', targetOpacity: 0.25 };
+  scene.add(line);
+  if (!linesByType.family) linesByType.family = [];
+  linesByType.family.push(line);
+  return line;
+}
+
+function buildFamilyExtras() {
+  familyGroups.forEach(function (entry) {
+    var maxRadius = 0;
+    entry.people.forEach(function (mesh) {
+      var distance = Math.sqrt(mesh.position.x * mesh.position.x +
+                               mesh.position.z * mesh.position.z);
+      if (distance > maxRadius) maxRadius = distance;
+    });
+    var ringRadius = Math.max(10, maxRadius + 5);
+    var points = [];
+    for (var index = 0; index <= 72; index++) {
+      var angle = (index / 72) * Math.PI * 2;
+      points.push(new THREE.Vector3(
+        Math.cos(angle) * ringRadius, -0.6, Math.sin(angle) * ringRadius));
+    }
+    var ring = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({
+        color: entry.color, transparent: true, opacity: 0.55
+      })
+    );
+    entry.group.add(ring);
+    entry.people.forEach(function (mesh) {
+      makeFamilyLine(mesh, entry.sphere, entry.color);
+    });
+  });
 }
 
 function updateLines() {
@@ -352,7 +411,7 @@ function init(data) {
   light.position.set(20, 40, 20); scene.add(light);
   personGeometry = new THREE.SphereGeometry(0.34, 10, 8);
   mouse = new THREE.Vector2(); raycaster = new THREE.Raycaster();
-  buildFamilies(); buildRelations(); buildControls(); setupEvents();
+  buildFamilies(); buildRelations(); buildFamilyExtras(); buildControls(); setupEvents();
   el('notice').style.display = 'none';
   animate();
 }

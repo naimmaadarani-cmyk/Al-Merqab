@@ -26,9 +26,25 @@ STATUS_LABELS = {
 
 RELATION_LABELS = {
     "parent": "قرابة الوالدين",
+    "father": "الأب",
+    "mother": "الأم",
+    "son": "الابن",
+    "daughter": "الابنة",
+    "brother": "الأخ",
+    "sister": "الأخت",
+    "grandfather": "الجد",
+    "grandmother": "الجدة",
+    "grandson": "الحفيد",
+    "granddaughter": "الحفيدة",
+    "uncle": "العم / الخال",
+    "aunt": "العمة / الخالة",
+    "cousin": "ابن العم / الخال",
+    "nephew": "ابن الأخ / الأخت",
+    "niece": "ابنة الأخ / الأخت",
     "sibling": "أخوة / أخوات",
     "spouse": "زوجية",
     "influence": "له نفوذ عليه",
+    "family": "خط العائلة",
 }
 
 
@@ -80,6 +96,59 @@ def _parent_links():
     except Exception as exc:
         print(f"[family_map_adapter] parents: {exc}")
         return []
+
+
+def _detailed_relations(all_people) -> list:
+    """أنواع القرابة المطلوبة، مشتقة من الخدمة الحالية لا من تخمين جديد."""
+    relations = []
+    pair_seen = {}
+
+    def add(source, target, kind, symmetric=False):
+        if source == target or source not in all_people or target not in all_people:
+            return
+        key = tuple(sorted((source, target))) if symmetric else (source, target)
+        if key in pair_seen:
+            return
+        pair_seen[key] = kind
+        relations.append({
+            "id": f"kin_{kind}_{source}_{target}",
+            "source": source,
+            "target": target,
+            "type": kind,
+            "label": RELATION_LABELS.get(kind, kind),
+            "direction": "out",
+        })
+
+    def gender_of(person_id):
+        return all_people.get(person_id, {}).get("gender")
+
+    for person_id in all_people:
+        for parent in relationship_service.get_parents(person_id):
+            kind = "father" if parent.get("gender") == "male" else "mother"
+            add(parent["id"], person_id, kind)
+        for child in relationship_service.get_children(person_id):
+            kind = "son" if child.get("gender") == "male" else "daughter"
+            add(person_id, child["id"], kind)
+        for sibling in relationship_service.get_siblings(person_id):
+            kind = "brother" if sibling.get("gender") == "male" else "sister"
+            add(person_id, sibling["id"], kind, symmetric=True)
+        for spouse in relationship_service.get_spouses(person_id):
+            add(person_id, spouse["id"], "spouse", symmetric=True)
+        for grandparent in relationship_service.get_grandparents(person_id):
+            kind = "grandfather" if grandparent.get("gender") == "male" else "grandmother"
+            add(grandparent["id"], person_id, kind)
+        for grandchild in relationship_service.get_grandchildren(person_id):
+            kind = "grandson" if grandchild.get("gender") == "male" else "granddaughter"
+            add(person_id, grandchild["id"], kind)
+        for relative in relationship_service.get_uncles_aunts(person_id):
+            kind = "uncle" if relative.get("gender") == "male" else "aunt"
+            add(relative["id"], person_id, kind)
+        for cousin in relationship_service.get_cousins(person_id):
+            add(person_id, cousin["id"], "cousin", symmetric=True)
+        for relative in relationship_service.get_nephews_nieces(person_id):
+            kind = "nephew" if relative.get("gender") == "male" else "niece"
+            add(person_id, relative["id"], kind)
+    return relations
 
 
 def build_scene_data() -> dict:
@@ -139,46 +208,9 @@ def build_scene_data() -> dict:
             "registries": registries,
         })
 
-    seen = set()
-    relationships = []
-    for row in _relation_rows():
-        source, target, kind = (row["person_id"], row["related_id"],
-                                row["rel_type"])
-        if source not in all_people or target not in all_people:
-            continue
-        key = (source, target, kind)
-        if key in seen:
-            continue
-        seen.add(key)
-        relationships.append({
-            "id": f"rel_{row['id']}",
-            "source": source,
-            "target": target,
-            "type": kind,
-            "label": RELATION_LABELS.get(kind, kind),
-            "direction": "out",
-        })
-
-    for row in _parent_links():
-        child = row["id"]
-        if child not in all_people:
-            continue
-        for column in ("father_id", "mother_id"):
-            parent = row[column]
-            if not parent or parent not in all_people:
-                continue
-            key = (parent, child, "parent")
-            if key in seen:
-                continue
-            seen.add(key)
-            relationships.append({
-                "id": f"{column}_{child}",
-                "source": parent,
-                "target": child,
-                "type": "parent",
-                "label": RELATION_LABELS["parent"],
-                "direction": "out",
-            })
+    relationships = _detailed_relations(all_people)
+    seen = {(item["source"], item["target"], item["type"])
+            for item in relationships}
 
     # علاقة «له نفوذ عليه» من حقل النفوذ المخصّص (بيانات حقيقية فقط)
     if influence_id:
