@@ -270,15 +270,19 @@ class CloudSettingsPage(QWidget):
 
         self.add_conn_btn = QPushButton("➕ إضافة")
         self.remove_conn_btn = QPushButton("🗑️ حذف")
-        for b in (self.add_conn_btn, self.remove_conn_btn):
+        self.activate_conn_btn = QPushButton("⭐ تعيين كنشط")
+        for b in (self.add_conn_btn, self.remove_conn_btn,
+                  self.activate_conn_btn):
             b.setCursor(Qt.PointingHandCursor)
             apply_local_style(b, button_qss(
                 COLORS["primary"], COLORS["primary_hover"],
                 COLORS["primary_pressed"], padding="6px 12px"))
         self.add_conn_btn.clicked.connect(self._add_connection)
         self.remove_conn_btn.clicked.connect(self._remove_connection)
+        self.activate_conn_btn.clicked.connect(self._activate_connection)
         add_row.addWidget(self.add_conn_btn)
         add_row.addWidget(self.remove_conn_btn)
+        add_row.addWidget(self.activate_conn_btn)
         body1.addLayout(add_row)
         body1.addStretch()
 
@@ -826,6 +830,19 @@ class CloudSettingsPage(QWidget):
             label = PROVIDER_BY_ID.get(
                 conn.get("provider"), {}).get("label", conn.get("provider"))
             self._set_status(f"تم عرض بيانات «{label}» للتعديل", "muted")
+
+    def _activate_connection(self):
+        """جعل الاتصال المختار هو الاتصال المستخدم في الرفع والمزامنة."""
+        if not self.current_connection_id:
+            QMessageBox.information(self, "تنبيه", "اختر اتصالًا أولًا.")
+            return
+        config = _cloud_cfg.load()
+        config["active_id"] = self.current_connection_id
+        if _cloud_cfg.save(config):
+            self.reload()
+            self._set_status("تم تعيين الاتصال كنشط ✅", "success")
+        else:
+            self._set_status("تعذّر حفظ الاتصال النشط", "danger")
 
     def _add_connection(self):
         provider = self.new_provider_combo.currentData() or "custom_server"
