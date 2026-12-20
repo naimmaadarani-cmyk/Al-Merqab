@@ -210,47 +210,29 @@ function updateLines() {
   });
 }
 
-var activeStatuses = {}, activeRegions = {}, activeGenders = {};
-
-function makeChip(container, text, onClick, active) {
-  var button = document.createElement('button');
-  button.className = 'chip' + (active ? ' active' : '');
-  button.textContent = text;
-  button.addEventListener('click', function () {
-    button.classList.toggle('active');
-    onClick(button.classList.contains('active'));
+function addOptions(selectId, items) {
+  var select = el(selectId);
+  items.forEach(function (item) {
+    var option = document.createElement('option');
+    option.value = item[0];
+    option.textContent = item[1];
+    select.appendChild(option);
   });
-  container.appendChild(button);
-  return button;
 }
 
 function buildControls() {
-  (DATA.regions || []).forEach(function (region) {
-    makeChip(el('regionChips'), region, function (on) {
-      activeRegions[region] = on; applyFilters(true);
-    }, false);
-  });
-
-  [['male', 'ذكر'], ['female', 'أنثى']].forEach(function (item) {
-    makeChip(el('genderChips'), item[1], function (on) {
-      activeGenders[item[0]] = on; applyFilters(true);
-    }, false);
-  });
-
   var usedStatuses = {};
   personMeshes.forEach(function (item) { usedStatuses[item.mesh.userData.status] = true; });
-  Object.keys(usedStatuses).forEach(function (key) {
-    var label = (DATA.status_labels && DATA.status_labels[key]) || key;
-    makeChip(el('statusChips'), label, function (on) {
-      activeStatuses[key] = on; applyFilters(true);
-    }, false);
-  });
 
-  Object.keys(linesByType).forEach(function (type) {
-    makeChip(el('relationChips'), DATA.relation_labels[type] || type, function (on) {
-      linesByType[type].forEach(function (line) { line.visible = on; });
-    }, true);
-  });
+  addOptions('regionSel', (DATA.regions || []).map(function (region) {
+    return [region, region];
+  }));
+  addOptions('statusSel', Object.keys(usedStatuses).map(function (key) {
+    return [key, (DATA.status_labels && DATA.status_labels[key]) || key];
+  }));
+  addOptions('relationSel', Object.keys(linesByType).map(function (type) {
+    return [type, DATA.relation_labels[type] || type];
+  }));
 
   var legend = el('legend');
   var html = '<h4>مفتاح الألوان</h4>';
@@ -270,20 +252,16 @@ function buildControls() {
 
 function applyFilters(focus) {
   var pn = el('searchPerson').value.trim();
-  var fn = el('searchFamily').value.trim();
-  var rn = el('searchReg').value.trim();
-  var regionOn = Object.keys(activeRegions).filter(function (key) { return activeRegions[key]; });
-  var statusOn = Object.keys(activeStatuses).filter(function (key) { return activeStatuses[key]; });
-  var genderOn = Object.keys(activeGenders).filter(function (key) { return activeGenders[key]; });
+  var region = el('regionSel').value;
+  var status = el('statusSel').value;
+  var gender = el('genderSel').value;
   var first = null;
   personMeshes.forEach(function (item) {
     var u = item.mesh.userData;
     var ok = (!pn || u.name.indexOf(pn) >= 0) &&
-             (!fn || u.family.indexOf(fn) >= 0) &&
-             (!rn || String(u.registry).indexOf(rn) >= 0) &&
-             (!regionOn.length || regionOn.indexOf(u.region) >= 0) &&
-             (!statusOn.length || statusOn.indexOf(u.status) >= 0) &&
-             (!genderOn.length || genderOn.indexOf(u.gender) >= 0);
+             (!region || u.region === region) &&
+             (!status || u.status === status) &&
+             (!gender || u.gender === gender);
     item.mesh.visible = ok;
     if (ok && !first) first = item.mesh;
   });
@@ -307,27 +285,29 @@ function zoomBy(factor) {
   controls.update();
 }
 function clearAllFilters() {
-  ['searchPerson', 'searchFamily', 'searchReg'].forEach(function (id) { el(id).value = ''; });
-  Object.keys(activeRegions).forEach(function (key) { activeRegions[key] = false; });
-  Object.keys(activeStatuses).forEach(function (key) { activeStatuses[key] = false; });
-  Object.keys(activeGenders).forEach(function (key) { activeGenders[key] = false; });
-  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
-    chip.classList.remove('active');
+  el('searchPerson').value = '';
+  ['regionSel', 'statusSel', 'genderSel', 'relationSel'].forEach(function (id) {
+    el(id).selectedIndex = 0;
   });
   Object.keys(linesByType).forEach(function (type) {
     linesByType[type].forEach(function (line) { line.visible = true; });
-  });
-  Array.prototype.forEach.call(el('relationChips').children, function (chip) {
-    chip.classList.add('active');
   });
   applyFilters(false);
 }
 
 function setupEvents() {
-  ['searchPerson', 'searchFamily', 'searchReg'].forEach(function (id) {
-    el(id).addEventListener('input', function () { applyFilters(true); });
+  el('searchPerson').addEventListener('input', function () { applyFilters(true); });
+  ['regionSel', 'statusSel', 'genderSel'].forEach(function (id) {
+    el(id).addEventListener('change', function () { applyFilters(true); });
   });
-  el('clearFiltersBtn').addEventListener('click', clearAllFilters);
+  el('relationSel').addEventListener('change', function () {
+    var chosen = el('relationSel').value;
+    Object.keys(linesByType).forEach(function (type) {
+      linesByType[type].forEach(function (line) {
+        line.visible = !chosen || type === chosen;
+      });
+    });
+  });
   el('resetBtn').addEventListener('click', function () {
     clearAllFilters(); controls.reset();
   });

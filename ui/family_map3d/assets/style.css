@@ -2,17 +2,14 @@ html, body { margin:0; padding:0; height:100%; overflow:hidden; font-family:"Seg
 #scene { position:absolute; inset:0; }
 #toolbar { position:absolute; top:8px; right:8px; left:8px; z-index:10; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
 .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; pointer-events:auto; }
-#toolbar input, #toolbar select, #toolbar button, .chip {
-  font-family:inherit; font-size:14px; border-radius:8px; padding:6px 12px; border:1px solid var(--border, #CBD5E1);
+#toolbar input, #toolbar select, #toolbar button {
+  font-family:inherit; font-size:13px; border-radius:8px; padding:5px 10px;
+  border:1px solid var(--border, #CBD5E1);
   background:var(--panel, #FFFFFF); color:var(--text, #1E2A3A);
 }
-#toolbar input { min-width:150px; }
-#toolbar button, .chip { cursor:pointer; font-weight:bold; }
-.chip { font-size:12px; padding:4px 9px; opacity:0.55; }
-.chip-group { display:inline-flex; flex-wrap:wrap; gap:5px; align-items:center; }
-.chip-label { font-size:12px; font-weight:800; color:#FCD34D; background:rgba(0,0,0,.35);
-  border-radius:6px; padding:3px 7px; }
-.chip.active { opacity:1; background:var(--accent, #065F46); color:#FFFFFF; border-color:var(--accent, #065F46); }
+#toolbar input { min-width:140px; }
+#toolbar select { min-width:105px; max-width:160px; }
+#toolbar button { cursor:pointer; font-weight:bold; min-width:34px; }
 #legend { position:absolute; bottom:12px; right:12px; z-index:10; color:var(--legend-text, #1E2A3A);
   background:var(--legend-bg, rgba(255,255,255,.9)); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
   border:1px solid var(--legend-border, rgba(212,175,55,.6)); border-radius:16px; padding:12px 16px; font-size:14px;

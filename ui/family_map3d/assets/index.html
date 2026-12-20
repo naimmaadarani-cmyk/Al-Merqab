@@ -10,26 +10,24 @@
 
 <div id="toolbar">
   <div class="row">
-    <input id="searchPerson" type="text" placeholder="🔍 بحث بالاسم" />
-    <input id="searchFamily" type="text" placeholder="🏠 بحث بالعائلة" />
-    <input id="searchReg" type="text" placeholder="🔢 رقم السجل" />
-    <button id="clearFiltersBtn">🧹 مسح الفلاتر</button>
-  </div>
-  <div class="row">
-    <span class="chip-label">المناطق</span><span id="regionChips" class="chip-group"></span>
-    <span class="chip-label">الجنس</span><span id="genderChips" class="chip-group"></span>
-  </div>
-  <div class="row">
-    <span class="chip-label">الحالة</span><span id="statusChips" class="chip-group"></span>
-    <span class="chip-label">العلاقات</span><span id="relationChips" class="chip-group"></span>
+    <input id="searchPerson" type="text" placeholder="🔍 اسم الشخص" />
+    <select id="regionSel"><option value="">كل المناطق</option></select>
+    <select id="genderSel">
+      <option value="">كل الجنس</option>
+      <option value="male">ذكر</option>
+      <option value="female">أنثى</option>
+    </select>
+    <select id="statusSel"><option value="">كل التصنيفات</option></select>
+    <select id="relationSel"><option value="">كل العلاقات</option></select>
+    <button id="resetBtn" title="مسح وإعادة الضبط">↩️</button>
   </div>
   <div class="row" id="navRow">
-    <button id="leftBtn">⬅️</button>
-    <button id="rightBtn">➡️</button>
-    <button id="upBtn">⬆️</button>
-    <button id="downBtn">⬇️</button>
-    <button id="zoomInBtn">➕ تكبير</button>
-    <button id="zoomOutBtn">➖ تصغير</button>
+    <button id="leftBtn" title="تحريك لليسار">⬅️</button>
+    <button id="rightBtn" title="تحريك لليمين">➡️</button>
+    <button id="upBtn" title="تحريك لأعلى">⬆️</button>
+    <button id="downBtn" title="تحريك لأسفل">⬇️</button>
+    <button id="zoomInBtn" title="تكبير">➕</button>
+    <button id="zoomOutBtn" title="تصغير">➖</button>
     <button id="pauseBtn">⏸️ إيقاف الحركة</button>
     <select id="speedSel">
       <option value="0">بدون دوران</option>
@@ -37,7 +35,6 @@
       <option value="0.15" selected>بطيء</option>
       <option value="0.35">متوسط</option>
     </select>
-    <button id="resetBtn">↩️ إعادة الضبط</button>
   </div>
 </div>
 
