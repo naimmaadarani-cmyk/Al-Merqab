@@ -1,0 +1,12 @@
+{
+  "الاسم": "first_name",
+  "الشهرة": "family_name",
+  "اسم الاب": "father_name",
+  "اسم الام": "mother_name",
+  "تاريخ الولادة": "birth_date",
+  "الجنس": "gender",
+  "رقم السجل": "registration_number",
+  "المنطقة": "region",
+  "الحالة": "marital_status",
+  "المهنة": "occupation"
+}

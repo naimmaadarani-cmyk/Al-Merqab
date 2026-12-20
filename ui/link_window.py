@@ -34,6 +34,7 @@ from services.link_service import (
     link_service, MIN_AGE_DIFF, DEFAULT_BATCH_PERCENT
 )
 from services.person_service import person_service
+from services import upload_control
 
 # ⭐ استيراد آمن لدوال التحكم بالمزامنة
 try:
@@ -578,6 +579,19 @@ class LinkWindow(QWidget):
         self.start_btn.clicked.connect(self._start_scan)
         toolbar_row1.addWidget(self.start_btn)
 
+        self.stop_btn = QPushButton("⏹ إيقاف بعد الصف الحالي")
+        self.stop_btn.setCursor(Qt.PointingHandCursor)
+        self.stop_btn.setMinimumHeight(44)
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.setToolTip(
+            "يُكمل الشخص الحالي ثم يتوقف قبل الصف التالي.")
+        self.stop_btn.setStyleSheet(button_qss(
+            COLORS["danger"], COLORS["danger_hover"],
+            COLORS["danger_pressed"], padding="12px 20px"
+        ))
+        self.stop_btn.clicked.connect(self._request_stop)
+        toolbar_row1.addWidget(self.stop_btn)
+
         confirm_all_btn = QPushButton("✅  تأكيد كل ما في الجدول")
         confirm_all_btn.setCursor(Qt.PointingHandCursor)
         confirm_all_btn.setMinimumHeight(44)
@@ -916,7 +930,15 @@ class LinkWindow(QWidget):
         self._update_upload_ui()
 
     # --------------------------------------------------------
+    def _request_stop(self):
+        upload_control.request_stop()
+        self.stop_btn.setEnabled(False)
+        self.stop_btn.setText("⏳ سيُوقف بعد الصف الحالي")
+
     def _start_scan(self):
+        upload_control.clear_stop()
+        self.stop_btn.setEnabled(True)
+        self.stop_btn.setText("⏹ إيقاف بعد الصف الحالي")
         self.start_btn.setEnabled(False)
         self.start_btn.setText("⏳  جاري الفحص...")
         QApplication.processEvents()
@@ -933,6 +955,8 @@ class LinkWindow(QWidget):
         )
         if expected == 0:
             self.start_btn.setEnabled(True)
+            self.stop_btn.setEnabled(False)
+            upload_control.clear_stop()
             self.start_btn.setText("🚀  معالجة الكل (100%)")
             QMessageBox.information(
                 self, "انتهى",
@@ -968,11 +992,15 @@ class LinkWindow(QWidget):
             import traceback
             traceback.print_exc()
             self.start_btn.setEnabled(True)
+            self.stop_btn.setEnabled(False)
+            upload_control.clear_stop()
             self.start_btn.setText("🚀  معالجة الكل (100%)")
             QMessageBox.critical(self, "خطأ", f"تعذّرت المعالجة:\n{e}")
             return
 
         self.start_btn.setEnabled(True)
+        self.stop_btn.setEnabled(False)
+        upload_control.clear_stop()
         self.start_btn.setText("🚀  معالجة الكل (100%)")
 
         self._current_batch = report.get("pending", [])

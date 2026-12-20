@@ -643,6 +643,8 @@ class LinkService:
                         "skipped": 0, "pending": []}
 
         # ⚡ بناء الفهارس مرة واحدة
+        from services import upload_control
+        upload_control.clear_stop()
         self.build_indexes()
 
         remaining = db.fetch_all(
@@ -681,6 +683,9 @@ class LinkService:
         try:
             # ─── ① حلقة التحليل (لا كتابة — فقط جمع) ───
             for i, person in enumerate(remaining):
+                if upload_control.stop_requested():
+                    print(f"[process_batch] ⏹ توقف بعد الصف {i} — لم يُبدأ الصف {i + 1}")
+                    break
                 try:
                     res = self.analyze_person_fast(person)
                 except Exception as e:
