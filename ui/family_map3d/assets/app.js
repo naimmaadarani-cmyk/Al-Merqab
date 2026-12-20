@@ -193,6 +193,34 @@ function buildFamilyExtras() {
   });
 }
 
+function buildZahlePoints() {
+  var people = DATA.zahle_people || [];
+  if (!people.length) return;
+  var group = new THREE.Group();
+  scene.add(group);
+  people.forEach(function (person, index) {
+    var angle = (index / people.length) * Math.PI * 2;
+    var radius = 13 + (index % 5) * 1.2;
+    var mesh = new THREE.Mesh(
+      personGeometry,
+      new THREE.MeshBasicMaterial({
+        color: DATA.config.zahle_color || '#FBBF24'
+      })
+    );
+    mesh.position.set(
+      Math.cos(angle) * radius, 1.2 + (index % 3) * 0.5,
+      Math.sin(angle) * radius);
+    mesh.userData = {
+      id: person.id, name: person.name, region: person.region,
+      status: 'zahle', statusLabel: person.status_label,
+      family: 'زحلة', registry: '—', is_zahle: true
+    };
+    mesh.scale.setScalar(0.001);
+    group.add(mesh);
+    personMeshes.push({ mesh: mesh, revealAt: 1400 + index * 2 });
+  });
+}
+
 function updateLines() {
   var va = new THREE.Vector3(), vb = new THREE.Vector3();
   Object.keys(linesByType).forEach(function (type) {
@@ -361,6 +389,11 @@ function setupEvents() {
   });
   renderer.domElement.addEventListener('click', function () {
     if (!hovered) return;
+    if (hovered.userData.is_zahle) {
+      el('notice').textContent = 'بيانات زحلة للعرض فقط — افتح صفحة «بيانات زحلة»';
+      el('notice').style.display = 'block';
+      return;
+    }
     var pid = hovered.userData.id;
     try { bridge.openPerson(pid); }
     catch (e) { el('notice').textContent = 'تعذّر فتح الملف: ' + e; el('notice').style.display = 'block'; }
@@ -421,7 +454,8 @@ function init(data) {
   light.position.set(20, 40, 20); scene.add(light);
   personGeometry = new THREE.SphereGeometry(0.34, 10, 8);
   mouse = new THREE.Vector2(); raycaster = new THREE.Raycaster();
-  buildFamilies(); buildRelations(); buildFamilyExtras(); buildControls(); setupEvents();
+  buildFamilies(); buildRelations(); buildFamilyExtras(); buildZahlePoints();
+  buildControls(); setupEvents();
   el('notice').style.display = 'none';
   animate();
 }

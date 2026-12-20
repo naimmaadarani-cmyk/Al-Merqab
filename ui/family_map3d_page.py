@@ -12,7 +12,7 @@ from pathlib import Path
 from PyQt5.QtCore import Qt, QObject, QUrl, pyqtSlot
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QMessageBox, QDialog, QGridLayout, QColorDialog,
+    QMessageBox, QDialog, QGridLayout, QColorDialog, QCheckBox,
 )
 from PyQt5.QtGui import QColor
 
@@ -31,6 +31,13 @@ from ui.main_window_styles import button_qss
 from services.family_map_adapter import (
     build_scene_data, STATUS_LABELS, RELATION_LABELS,
 )
+
+try:
+    from services import zahle_local_service as zahle_service
+    HAS_ZAHLE = True
+except Exception:
+    zahle_service = None
+    HAS_ZAHLE = False
 
 ASSETS = Path(__file__).resolve().parent / "family_map3d" / "assets"
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "family_map_settings.json"
@@ -230,6 +237,14 @@ class FamilyMap3DPage(QWidget):
                 COLORS[color], COLORS[color + "_hover"],
                 COLORS[color + "_pressed"], padding="7px 12px"))
             bar_layout.addWidget(button)
+        if HAS_ZAHLE:
+            self.zahle_chk = QCheckBox("📄 إظهار زحلة")
+            self.zahle_chk.setCursor(Qt.PointingHandCursor)
+            self.zahle_chk.setToolTip("إظهار صفوف صفحة بيانات زحلة في المشهد")
+            self.zahle_chk.stateChanged.connect(self._on_zahle_toggle)
+            apply_local_style(
+                self.zahle_chk, f"color:{COLORS['text']};font-weight:bold;")
+            bar_layout.addWidget(self.zahle_chk)
         bar_layout.addStretch()
         layout.addWidget(bar)
 
@@ -254,6 +269,10 @@ class FamilyMap3DPage(QWidget):
             fallback = QLabel("⚠️ QtWebEngine غير متاح — لا يمكن عرض الخريطة ثلاثية الأبعاد.")
             apply_local_style(fallback, f"color: {COLORS['danger']}; padding: 20px;")
             layout.addWidget(fallback, 1)
+
+    def _on_zahle_toggle(self):
+        if self.web is not None:
+            self.web.reload()
 
     def _inject_scene_data(self, ok=True):
         """حقن البيانات مباشرة في الصفحة (يتجنب تحويلات QWebChannel)."""
@@ -297,12 +316,34 @@ class FamilyMap3DPage(QWidget):
                 "accent": "#34D399",
             })
         result = dict(self.data)
+        person_colors = settings["person_colors"]
         result["config"] = {
-            "person_colors": settings["person_colors"],
+            "person_colors": person_colors,
             "relation_colors": settings["relation_colors"],
             "family_colors": DEFAULT_FAMILY_COLORS,
+            "zahle_color": "#FBBF24",
             "theme": theme,
         }
+        if HAS_ZAHLE and getattr(self, "zahle_chk", None) and \
+                self.zahle_chk.isChecked():
+            try:
+                rows = zahle_service.map_rows(500)
+            except Exception as exc:
+                print(f"[family_map3d] zahle rows: {exc}")
+                rows = []
+            result["zahle_people"] = [
+                {
+                    "id": f"z{row['id']}",
+                    "name": f"{row['c1'] or ''} {row['c2'] or ''}".strip(),
+                    "region": row["c10"] or "",
+                    "status": "zahle",
+                    "status_label": "بيانات زحلة",
+                }
+                for row in rows
+            ]
+            result["status_labels"] = dict(result.get("status_labels") or {})
+            result["status_labels"]["zahle"] = "بيانات زحلة"
+            person_colors["zahle"] = "#FBBF24"
         return result
 
     def reload_data(self):
