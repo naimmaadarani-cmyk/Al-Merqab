@@ -57,6 +57,7 @@ function familySize(family) {
 function buildFamilies() {
   // الأكبر في المنتصف، ثم الأصغر في حلقات متسعة مهما زاد العدد
   var families = (DATA.families || []).slice().sort(function (a, b) {
+    if (!!a.virtual !== !!b.virtual) return a.virtual ? 1 : -1;
     return familySize(b) - familySize(a);
   });
   families.forEach(function (fam, fi) {

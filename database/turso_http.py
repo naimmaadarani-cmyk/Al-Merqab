@@ -170,12 +170,26 @@ def pull_all(local_db_path, url, token):
         conn.close()
 
 
+# ترتيب الأب قبل الابن لتقليل تعارض المفاتيح الأجنبية
+TABLE_ORDER = [
+    "users", "persons", "families", "person_family", "relationships",
+    "events", "invitations", "contributions", "person_notes", "audit_log",
+    "groups", "group_members", "person_roles", "link_progress",
+    "person_locations", "custom_fields", "custom_field_definitions",
+    "custom_field_values", "organizational_structures", "positions",
+    "team_assignments",
+]
+
+
 def push_all(local_db_path, url, token):
-    """رفع كل الصفوف المحلية إلى السحابة عبر INSERT OR REPLACE."""
+    """رفع الصفوف المحلية إلى السحابة مع إيقاف مؤقت لفحص المفاتيح الأجنبية."""
     conn = sqlite3.connect(f"file:{local_db_path}?mode=ro", uri=True, timeout=30)
     total = 0
     try:
-        for table in _local_tables(conn):
+        present = set(_local_tables(conn))
+        tables = [name for name in TABLE_ORDER if name in present]
+        tables += sorted(name for name in present if name not in TABLE_ORDER)
+        for table in tables:
             tables_rows = conn.execute(f'SELECT * FROM "{table}"').fetchall()
             cols = [d[0] for d in conn.execute(
                 f'SELECT * FROM "{table}" LIMIT 1').description]
@@ -185,15 +199,21 @@ def push_all(local_db_path, url, token):
             marks = ",".join("?" for _ in cols)
             sql = f'INSERT OR REPLACE INTO "{table}" ({collist}) VALUES ({marks})'
             for start in range(0, len(tables_rows), BATCH_SIZE):
-                requests = []
+                requests = [{
+                    "type": "execute",
+                    "stmt": {"sql": "PRAGMA foreign_keys=OFF"},
+                }]
                 for row in tables_rows[start:start + BATCH_SIZE]:
                     requests.append({
                         "type": "execute",
                         "stmt": {"sql": sql,
                                  "args": [_to_hrana(v) for v in row]},
                     })
-                _pipeline(url, token, requests)
-                total += len(requests)
+                try:
+                    _pipeline(url, token, requests)
+                except Exception as exc:
+                    raise RuntimeError(f"تعذّر رفع جدول «{table}»: {exc}") from exc
+                total += len(requests) - 1
         return total
     finally:
         conn.close()

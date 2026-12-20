@@ -200,7 +200,7 @@ def build_scene_data() -> dict:
                     "gender": member.get("gender") or "",
                     "region": member.get("region") or family.get("origin_region") or "",
                     "status": status,
-                    "status_label": STATUS_LABELS.get(status, status),
+                    "status_label": status_labels.get(status, status),
                 })
                 all_people[member["id"]] = member
             registries.append({
@@ -213,6 +213,38 @@ def build_scene_data() -> dict:
             "name": family["name"],
             "region": family.get("origin_region") or "",
             "registries": registries,
+        })
+
+    # لا يُسقط أي شخص من المشهد: غير المرتبطين بعائلة تظهر مجموعة عرض افتراضية
+    unlinked_people = []
+    for person in db.fetch_all("SELECT * FROM persons ORDER BY full_name"):
+        if person["id"] in all_people:
+            continue
+        all_people[person["id"]] = person
+        status = _status_of(person)
+        if classification_id:
+            classification = (custom_values.get(person["id"], {})
+                              or {}).get(classification_id)
+            if classification and str(classification).strip():
+                status = str(classification).strip()
+                status_labels.setdefault(status, status)
+        unlinked_people.append({
+            "id": person["id"],
+            "name": person["full_name"],
+            "gender": person.get("gender") or "",
+            "region": person.get("region") or "",
+            "status": status,
+            "status_label": status_labels.get(status, status),
+        })
+    if unlinked_people:
+        families.append({
+            "id": "none",
+            "name": "بدون عائلة",
+            "region": "",
+            "virtual": True,
+            "registries": [{
+                "id": "—", "number": "—", "people": unlinked_people,
+            }],
         })
 
     relationships = _detailed_relations(all_people)
