@@ -15,6 +15,7 @@ function cssVars(theme) {
   root.style.setProperty('--legend-bg', theme.legend_bg || 'rgba(255,255,255,.9)');
   root.style.setProperty('--legend-border', theme.legend_border || 'rgba(212,175,55,.6)');
   root.style.setProperty('--legend-text', theme.text || '#1E2A3A');
+  root.style.setProperty('--legend-title', theme.legend_title || '#000000');
 }
 
 function labelSprite(text, scale) {
@@ -47,14 +48,30 @@ function familyColor(index) {
   return palette.length ? palette[index % palette.length] : '#0EA5E9';
 }
 
+function familySize(family) {
+  return (family.registries || []).reduce(function (total, registry) {
+    return total + (registry.people || []).length;
+  }, 0);
+}
+
 function buildFamilies() {
-  var families = DATA.families || [];
-  var count = Math.max(1, families.length);
-  var radius = Math.max(20, count * 4.6);
+  // الأكبر في المنتصف، ثم الأصغر في حلقات متسعة مهما زاد العدد
+  var families = (DATA.families || []).slice().sort(function (a, b) {
+    return familySize(b) - familySize(a);
+  });
   families.forEach(function (fam, fi) {
-    var angle = (fi / count) * Math.PI * 2;
+    var x = 0, z = 0;
+    if (fi > 0) {
+      var slot = fi - 1;
+      var perRing = 8;
+      var ring = Math.floor(slot / perRing) + 1;
+      var angle = (slot % perRing / perRing) * Math.PI * 2 + ring * 0.35;
+      var ringRadius = ring * 24;
+      x = Math.cos(angle) * ringRadius;
+      z = Math.sin(angle) * ringRadius;
+    }
     var group = new THREE.Group();
-    group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    group.position.set(x, 0, z);
     scene.add(group);
     var color = familyColor(fi);
     var sphere = new THREE.Mesh(
@@ -192,7 +209,7 @@ function updateLines() {
   });
 }
 
-var activeStatuses = {}, activeRegions = {};
+var activeStatuses = {}, activeRegions = {}, activeGenders = {};
 
 function makeChip(container, text, onClick, active) {
   var button = document.createElement('button');
@@ -210,6 +227,12 @@ function buildControls() {
   (DATA.regions || []).forEach(function (region) {
     makeChip(el('regionChips'), region, function (on) {
       activeRegions[region] = on; applyFilters(true);
+    }, false);
+  });
+
+  [['male', 'ذكر'], ['female', 'أنثى']].forEach(function (item) {
+    makeChip(el('genderChips'), item[1], function (on) {
+      activeGenders[item[0]] = on; applyFilters(true);
     }, false);
   });
 
@@ -250,6 +273,7 @@ function applyFilters(focus) {
   var rn = el('searchReg').value.trim();
   var regionOn = Object.keys(activeRegions).filter(function (key) { return activeRegions[key]; });
   var statusOn = Object.keys(activeStatuses).filter(function (key) { return activeStatuses[key]; });
+  var genderOn = Object.keys(activeGenders).filter(function (key) { return activeGenders[key]; });
   var first = null;
   personMeshes.forEach(function (item) {
     var u = item.mesh.userData;
@@ -257,7 +281,8 @@ function applyFilters(focus) {
              (!fn || u.family.indexOf(fn) >= 0) &&
              (!rn || String(u.registry).indexOf(rn) >= 0) &&
              (!regionOn.length || regionOn.indexOf(u.region) >= 0) &&
-             (!statusOn.length || statusOn.indexOf(u.status) >= 0);
+             (!statusOn.length || statusOn.indexOf(u.status) >= 0) &&
+             (!genderOn.length || genderOn.indexOf(u.gender) >= 0);
     item.mesh.visible = ok;
     if (ok && !first) first = item.mesh;
   });
@@ -284,6 +309,7 @@ function clearAllFilters() {
   ['searchPerson', 'searchFamily', 'searchReg'].forEach(function (id) { el(id).value = ''; });
   Object.keys(activeRegions).forEach(function (key) { activeRegions[key] = false; });
   Object.keys(activeStatuses).forEach(function (key) { activeStatuses[key] = false; });
+  Object.keys(activeGenders).forEach(function (key) { activeGenders[key] = false; });
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
     chip.classList.remove('active');
   });

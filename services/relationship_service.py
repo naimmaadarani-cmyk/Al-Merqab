@@ -170,6 +170,9 @@ class RelationshipService:
             raise ValueError("لا يمكن أن يكون الشخص زوج نفسه")
         self._add_relation(a_id, b_id, "spouse", confirm)
         self._add_relation(b_id, a_id, "spouse", confirm)
+        # الزواج يحدّث الحالة الزوجية للطرفين معًا
+        db.execute("UPDATE persons SET marital_status='married' WHERE id IN (?,?)",
+                   (a_id, b_id))
 
     def add_sibling(self, a_id: int, b_id: int, confirm: bool = True) -> None:
         self._validate_ids(a_id, b_id)

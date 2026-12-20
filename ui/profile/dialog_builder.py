@@ -577,12 +577,29 @@ def _build_front_body(person, data, dark=False):
     _add_row(v, "العمر",
              f"{data.get('age')} سنة" if data.get('age') is not None else None,
              dark, force=True)
-    _add_row(v, "الحالة الاجتماعية", {
-        "single": "أعزب/عزباء",
-        "married": "متزوج/متزوجة",
-        "divorced": "مطلق/مطلقة",
-        "widowed": "أرمل/أرملة",
-    }.get(person.get("marital_status")), dark)
+    gender = person.get("gender")
+    marital = person.get("marital_status")
+    marital_label = {
+        "single": "عزباء" if gender == "female" else "أعزب",
+        "married": "متزوجة" if gender == "female" else "متزوج",
+        "divorced": "مطلقة" if gender == "female" else "مطلق",
+        "widowed": "أرملة" if gender == "female" else "أرمل",
+    }.get(marital)
+    _add_row(v, "الحالة الاجتماعية", marital_label, dark)
+
+    try:
+        from services.relationship_service import relationship_service
+        spouse_rows = relationship_service.get_spouses(person["id"])
+    except Exception:
+        spouse_rows = []
+    spouse_name = (spouse_rows[0].get("full_name")
+                   if spouse_rows else None)
+    if spouse_name:
+        spouse_title = "اسم الزوجة" if gender == "male" else "اسم الزوج"
+        _add_row(v, spouse_title, spouse_name, dark, force=True)
+    else:
+        fallback = "عزباء" if gender == "female" else "أعزب"
+        _add_row(v, "الزوج/الزوجة", fallback, dark)
 
     _add_divider(v, dark)
 

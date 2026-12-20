@@ -35,6 +35,8 @@ _OPS_SINCE_HEARTBEAT = 0     # عدّاد العمليات منذ آخر نبض
 _HEARTBEAT_EVERY = 30        # كل 30 عملية → SELECT 1
 
 # المزامنة الآن عبر HTTP (turso_http.py) — لا حاجة إلى مكتبة libsql الأصلية
+_PENDING_UPLOAD = False      # توجد كتابة محلية لم تُرفع بعد
+_SUPPRESS_PENDING = False    # أثناء السحب من السحابة لا نُعلّم رفعًا
 
 
 def _is_stream_error(exc: Exception) -> bool:
@@ -72,6 +74,52 @@ def cloud_dependency_error() -> str:
     return ""
 
 
+def _is_write_query(query) -> bool:
+    first = str(query or "").strip().lstrip("(").split()
+    return bool(first) and first[0].upper() in (
+        "INSERT", "UPDATE", "DELETE", "REPLACE")
+
+
+@contextmanager
+def _suppress_pending():
+    """منع تعليم رفع أثناء سحب البيانات من السحابة."""
+    global _SUPPRESS_PENDING
+    previous = _SUPPRESS_PENDING
+    _SUPPRESS_PENDING = True
+    try:
+        yield
+    finally:
+        _SUPPRESS_PENDING = previous
+
+
+def mark_pending_upload():
+    global _PENDING_UPLOAD
+    _PENDING_UPLOAD = True
+
+
+def has_pending_upload() -> bool:
+    return bool(_PENDING_UPLOAD and cloud_config.is_cloud_enabled())
+
+
+def upload_now() -> dict:
+    """رفع التغييرات المعلّقة إلى Turso عبر HTTP."""
+    global _PENDING_UPLOAD
+    if not cloud_config.is_cloud_enabled():
+        return {"ok": False, "error": "السحابة غير مفعّلة"}
+    cfg = cloud_config.load()
+    active = cloud_config.get_connection(cfg, cfg.get("active_id"))
+    if not active or active.get("provider") != "turso":
+        return {"ok": False, "error": "لا يوجد اتصال Turso مفعّل"}
+    try:
+        from . import turso_http
+        turso_http.push_all(
+            LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))
+        _PENDING_UPLOAD = False
+        return {"ok": True, "error": None}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
 def _sync_if_possible(conn):
     """مزامنة آمنة عندما تكون السحابة مفعّلة والاتصال يدعم sync()."""
     if not (cloud_config.is_cloud_enabled()
@@ -107,8 +155,9 @@ def initial_sync() -> dict:
 
     try:
         from . import turso_http
-        count = turso_http.pull_all(
-            LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))
+        with _suppress_pending():
+            count = turso_http.pull_all(
+                LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))
         return {"ok": True, "skipped": False, "error": None, "rows": count}
     except Exception as exc:
         return {"ok": False, "skipped": False, "error": str(exc)}
@@ -222,8 +271,9 @@ def sync_all() -> dict:
                 from . import turso_http
                 turso_http.push_all(
                     LOCAL_DB_FILE, conn.get("url", ""), conn.get("token", ""))
-                turso_http.pull_all(
-                    LOCAL_DB_FILE, conn.get("url", ""), conn.get("token", ""))
+                with _suppress_pending():
+                    turso_http.pull_all(
+                        LOCAL_DB_FILE, conn.get("url", ""), conn.get("token", ""))
                 outcome = {"ok": True, "error": None}
             except Exception as exc:
                 outcome = {"ok": False, "error": str(exc)}
@@ -556,6 +606,8 @@ class DatabaseManager:
                 with self.connect() as conn:
                     cur = conn.execute(query, params)
                     res = cur.lastrowid
+                    if not _SUPPRESS_PENDING and _is_write_query(query):
+                        mark_pending_upload()
                     if not _DISABLE_AUTO_SYNC and not _DEFER_SYNC:
                         _sync_if_possible(conn)
                     else:
@@ -573,6 +625,8 @@ class DatabaseManager:
                 with self.connect() as conn:
                     cur = conn.executemany(query, params_list)
                     res = cur.rowcount
+                    if not _SUPPRESS_PENDING and _is_write_query(query):
+                        mark_pending_upload()
                     if not _DISABLE_AUTO_SYNC and not _DEFER_SYNC:
                         _sync_if_possible(conn)
                     else:
@@ -610,8 +664,9 @@ class DatabaseManager:
             from . import turso_http
             turso_http.push_all(
                 LOCAL_DB_FILE, cfg.get("url", ""), cfg.get("token", ""))
-            turso_http.pull_all(
-                LOCAL_DB_FILE, cfg.get("url", ""), cfg.get("token", ""))
+            with _suppress_pending():
+                turso_http.pull_all(
+                    LOCAL_DB_FILE, cfg.get("url", ""), cfg.get("token", ""))
         except Exception as e:
             error_msg = str(e)
 

@@ -197,6 +197,7 @@ def build_scene_data() -> dict:
                 people.append({
                     "id": member["id"],
                     "name": member["full_name"],
+                    "gender": member.get("gender") or "",
                     "region": member.get("region") or family.get("origin_region") or "",
                     "status": status,
                     "status_label": STATUS_LABELS.get(status, status),

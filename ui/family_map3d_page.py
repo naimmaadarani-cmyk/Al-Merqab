@@ -283,6 +283,7 @@ class FamilyMap3DPage(QWidget):
             "bg": COLORS.get("bg", "#F1F5F9"),
             "accent": COLORS.get("primary", "#065F46"),
         }
+        theme["legend_title"] = "#FFFFFF" if dark else "#000000"
         theme["legend_border"] = "rgba(212,175,55,.6)"
         theme["legend_bg"] = (
             "linear-gradient(135deg, rgba(17,24,39,.9), rgba(6,78,59,.75))"

@@ -15,9 +15,14 @@
     <input id="searchReg" type="text" placeholder="🔢 رقم السجل" />
     <button id="clearFiltersBtn">🧹 مسح الفلاتر</button>
   </div>
-  <div class="row" id="regionChips"></div>
-  <div class="row" id="statusChips"></div>
-  <div class="row" id="relationChips"></div>
+  <div class="row">
+    <span class="chip-label">المناطق</span><span id="regionChips" class="chip-group"></span>
+    <span class="chip-label">الجنس</span><span id="genderChips" class="chip-group"></span>
+  </div>
+  <div class="row">
+    <span class="chip-label">الحالة</span><span id="statusChips" class="chip-group"></span>
+    <span class="chip-label">العلاقات</span><span id="relationChips" class="chip-group"></span>
+  </div>
   <div class="row" id="navRow">
     <button id="leftBtn">⬅️</button>
     <button id="rightBtn">➡️</button>

@@ -779,12 +779,75 @@ class MainWindow(QMainWindow):
             lambda: self.switch_page("cloud_settings"))
         layout.addWidget(self.cloud_btn)
 
+        # زر رفع التغييرات إلى السحابة — يظهر مفعّلًا عند الحاجة فقط
+        self.upload_btn = QPushButton("☁️ رفع")
+        self.upload_btn.setObjectName("UploadBtn")
+        self.upload_btn.setFixedSize(82, 32)
+        self.upload_btn.setEnabled(False)
+        self.upload_btn.setCursor(Qt.PointingHandCursor)
+        self.upload_btn.setToolTip("لا توجد تغييرات تحتاج رفعًا")
+        apply_local_style(self.upload_btn, f"""
+            QPushButton#UploadBtn {{
+                background-color: {COLORS['primary']}; color:#FFFFFF;
+                border:none; border-radius:6px; font-size:13px; font-weight:bold;
+            }}
+            QPushButton#UploadBtn:disabled {{
+                background-color:#9CA3AF; color:#E5E7EB;
+            }}
+        """)
+        self.upload_btn.clicked.connect(self._upload_pending_data)
+        layout.addWidget(self.upload_btn)
+        self._upload_timer = QTimer(self)
+        self._upload_timer.timeout.connect(self._refresh_upload_button)
+        self._upload_timer.start(2500)
+
         self._update_theme_button()
 
         layout.addWidget(ctrl_btn("−", self.showMinimized, "تصغير"))
         layout.addWidget(ctrl_btn("□", self._toggle_max, "تكبير"))
         layout.addWidget(ctrl_btn("×", self.close, "إغلاق", "WindowClose"))
         return bar
+
+    def _refresh_upload_button(self):
+        """تفعيل زر الرفع فقط عند وجود تغييرات محلية لم تُرفع."""
+        try:
+            from database import db_manager
+            pending = db_manager.has_pending_upload()
+        except Exception:
+            pending = False
+        self.upload_btn.setEnabled(pending)
+        self.upload_btn.setToolTip(
+            "رفع التغييرات إلى السحابة" if pending
+            else "لا توجد تغييرات تحتاج رفعًا")
+
+    def _upload_pending_data(self):
+        class _UploadThread(QThread):
+            def run(self):
+                try:
+                    from database import db_manager
+                    self.result = db_manager.upload_now()
+                except Exception as exc:
+                    self.result = {"ok": False, "error": str(exc)}
+
+        thread = _UploadThread(self)
+        thread.result = None
+        self._upload_thread = thread
+        thread.finished.connect(lambda: self._on_upload_finished(thread))
+        self.upload_btn.setEnabled(False)
+        self.upload_btn.setText("⏳ جارٍ الرفع...")
+        thread.start()
+
+    def _on_upload_finished(self, thread):
+        result = getattr(thread, "result", None) or {}
+        self.upload_btn.setText("☁️ رفع")
+        if result.get("ok"):
+            self._refresh_upload_button()
+            QMessageBox.information(
+                self, "تم", "تم رفع التغييرات إلى السحابة ✅")
+        else:
+            QMessageBox.warning(
+                self, "تنبيه",
+                "تعذّر الرفع: " + (result.get("error") or "خطأ غير معروف"))
 
     def _refresh_theme_menu(self):
         """إضافة الثيمات المخصصة المحفوظة إلى قائمة الثيمات."""
