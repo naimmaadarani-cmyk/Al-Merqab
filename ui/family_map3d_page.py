@@ -341,9 +341,7 @@ class FamilyMap3DPage(QWidget):
                 }
                 for row in rows
             ]
-            result["status_labels"] = dict(result.get("status_labels") or {})
-            result["status_labels"]["zahle"] = "بيانات زحلة"
-            person_colors["zahle"] = "#FBBF24"
+            # بيانات زحلة طبقة منفصلة: لا تُضاف إلى تصنيفات الأشخاص الأساسية
         return result
 
     def reload_data(self):

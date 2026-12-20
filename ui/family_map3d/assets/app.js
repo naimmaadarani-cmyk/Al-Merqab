@@ -1,6 +1,6 @@
 /* خريطة العائلات والعلاقات ثلاثية الأبعاد —Three.js r128 */
 var bridge, DATA, scene, camera, renderer, controls, raycaster, mouse;
-var familyGroups = [], registryGroups = [], personMeshes = [], linesByType = {};
+var familyGroups = [], registryGroups = [], personMeshes = [], zahleMeshes = [], linesByType = {};
 var paused = false, speed = 0.15, revealStart = 0, relationsVisible = true;
 var hovered = null, personGeometry = null, personMaterials = {};
 
@@ -217,7 +217,7 @@ function buildZahlePoints() {
     };
     mesh.scale.setScalar(0.001);
     group.add(mesh);
-    personMeshes.push({ mesh: mesh, revealAt: 1400 + index * 2 });
+    zahleMeshes.push({ mesh: mesh, revealAt: 1400 + index * 2 });
   });
 }
 
@@ -274,6 +274,11 @@ function buildControls() {
     var dashed = (type === 'influence') ? ' dashed' : '';
     html += '<div class="legend-item"><span class="line' + dashed + '" style="border-color:' + color + '"></span>' + (DATA.relation_labels[type] || type) + '</div>';
   });
+  if ((DATA.zahle_people || []).length) {
+    html += '<div class="legend-item" style="border-top:1px dashed rgba(212,175,55,.5);padding-top:6px;margin-top:8px;">'
+          + '<span class="dot" style="background:' + (DATA.config.zahle_color || '#FBBF24') + '"></span>'
+          + 'بيانات زحلة (طبقة منفصلة غير مضافة للبرنامج)</div>';
+  }
   legend.innerHTML = html;
   el('stats').textContent = 'العائلات: ' + DATA.stats.families + ' | الأشخاص: ' + DATA.stats.people + ' | العلاقات: ' + DATA.stats.relationships;
 }
@@ -367,7 +372,9 @@ function setupEvents() {
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-    var meshes = personMeshes.filter(function (i) { return i.mesh.visible; }).map(function (i) { return i.mesh; });
+    var meshes = personMeshes.concat(zahleMeshes)
+      .filter(function (i) { return i.mesh.visible; })
+      .map(function (i) { return i.mesh; });
     var hits = raycaster.intersectObjects(meshes, false);
     var label = el('hoverLabel');
     if (hits.length) {
