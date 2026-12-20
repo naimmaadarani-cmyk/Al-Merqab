@@ -162,6 +162,20 @@ def build_scene_data() -> dict:
     families = []
     all_people = {}
     reg_map = family_service.get_all_registration_numbers()
+    family_list = family_service.list_all()
+    family_by_name = {item["name"].strip(): item["id"] for item in family_list}
+    # احتياطي: إن فقدت روابط person_family تُجمَع الأرقام من الأعمدة الحقيقية
+    fallback_regs = {}
+    for row in db.fetch_all(
+            "SELECT family_name, registration_number FROM persons "
+            "WHERE registration_number IS NOT NULL AND registration_number <> ''"):
+        family_id = family_by_name.get((row["family_name"] or "").strip())
+        if not family_id:
+            continue
+        numbers = fallback_regs.setdefault(family_id, [])
+        number = str(row["registration_number"])
+        if number not in numbers:
+            numbers.append(number)
     definitions = custom_field_service.list_definitions()
     classification_id = next((
         item["id"] for item in definitions
@@ -174,10 +188,11 @@ def build_scene_data() -> dict:
     custom_values = custom_field_service.get_all_values_map()
     status_labels = dict(STATUS_LABELS)
 
-    for family in family_service.list_all():
+    for family in family_list:
         fid = family["id"]
         registries = []
-        numbers = list(reg_map.get(fid) or [])
+        numbers = list(reg_map.get(fid) or fallback_regs.get(fid) or [])
+        numbers = list(dict.fromkeys(numbers))
         # الأشخاص بلا رقم سجل مجموعة مستقلة تحت "—" ولا يُسقطون من المشهد
         if family_service.get_members_by_reg(fid, "—"):
             numbers.append("—")
