@@ -685,15 +685,13 @@ class MainWindow(QMainWindow):
             layout.addWidget(user_lbl)
 
             role_lbl = QLabel(f"({role_ar})")
-            role_lbl.setFixedHeight(24)
-            role_lbl.setAlignment(Qt.AlignCenter)
             role_lbl.setStyleSheet(f"""
                 font-family: "{FONT_FAMILY}";
                 font-size: {fs(11)}px;
                 color: {COLORS['primary']};
                 background-color: {COLORS['primary_light']};
                 border-radius: 6px;
-                padding: 0 10px;
+                padding: 3px 10px;
                 font-weight: bold;
             """)
             layout.addWidget(role_lbl)
@@ -729,8 +727,7 @@ class MainWindow(QMainWindow):
         # 🆕 زر الثيم كقائمة منسدلة
         self.theme_btn = QPushButton("☀️ الفاتح")
         self.theme_btn.setObjectName("ThemeToggle")
-        self.theme_btn.setFixedHeight(24)
-        self.theme_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.theme_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self.theme_btn.setCursor(Qt.PointingHandCursor)
         
         # إنشاء القائمة المنسدلة
@@ -760,8 +757,7 @@ class MainWindow(QMainWindow):
         # زر الإعدادات بجانب زر الثيم مباشرة
         self.cloud_btn = QPushButton("⚙️ الإعدادات")
         self.cloud_btn.setObjectName("CloudSettingsBtn")
-        self.cloud_btn.setFixedHeight(24)
-        self.cloud_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.cloud_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self.cloud_btn.setCursor(Qt.PointingHandCursor)
         self.cloud_btn.setToolTip("⚙️ الإعدادات")
         apply_local_style(self.cloud_btn, f"""
@@ -773,8 +769,7 @@ class MainWindow(QMainWindow):
                 font-family: "{FONT_FAMILY}";
                 font-size: {fs(11)}px;
                 font-weight: bold;
-                padding: 1px 10px;
-                min-height: 0px; max-height: 22px;
+                padding: 3px 10px;
             }}
             QPushButton#CloudSettingsBtn:hover {{
                 background-color: {COLORS['success_hover']};
@@ -787,8 +782,7 @@ class MainWindow(QMainWindow):
         # زر رفع التغييرات إلى السحابة — يظهر مفعّلًا عند الحاجة فقط
         self.upload_btn = QPushButton("☁️ رفع")
         self.upload_btn.setObjectName("UploadBtn")
-        self.upload_btn.setFixedHeight(24)
-        self.upload_btn.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        self.upload_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self.upload_btn.setEnabled(False)
         self.upload_btn.setCursor(Qt.PointingHandCursor)
         self.upload_btn.setToolTip("لا توجد تغييرات تحتاج رفعًا")
@@ -798,8 +792,7 @@ class MainWindow(QMainWindow):
                 border:none; border-radius:6px;
                 font-family: "{FONT_FAMILY}";
                 font-size: {fs(11)}px; font-weight:bold;
-                padding: 1px 10px;
-                min-height: 0px; max-height: 22px;
+                padding: 3px 10px;
             }}
             QPushButton#UploadBtn:disabled {{
                 background-color:#9CA3AF; color:#E5E7EB;
@@ -951,8 +944,7 @@ class MainWindow(QMainWindow):
                     color: {text_color};
                     border: none;
                     border-radius: 6px;
-                    padding: 1px 10px;
-                    min-height: 0px; max-height: 22px;
+                    padding: 3px 10px;
                     font-family: "{FONT_FAMILY}";
                     font-size: {fs(11)}px;
                     font-weight: bold;
