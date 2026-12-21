@@ -107,6 +107,7 @@ class ThemeApplier:
             "WindowCtrl", "WindowClose", "SidebarButton", "SidebarSection",
             "ExitButton", "ThemeToggle", "SidebarToggle",
             "LoginIconBtn", "LoginClose", "LoginPrimary",
+            "CloudSettingsBtn", "UploadBtn",
         }
         for top in app.topLevelWidgets():
             if getattr(top, "objectName", lambda: "")() == "ThemeEditor":

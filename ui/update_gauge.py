@@ -10,7 +10,7 @@ update_gauge.py — مؤشرا تنزيل دائريان بجانب بعضهما
 
 from PyQt5.QtCore import Qt, QTimer, QRect
 from PyQt5.QtGui import QPainter, QPen, QColor
-from PyQt5.QtWidgets import QWidget
+from PyQt5.QtWidgets import QWidget, QSizePolicy
 
 
 class UpdateGauge(QWidget):
@@ -25,7 +25,9 @@ class UpdateGauge(QWidget):
         self._value = 0
         self._angle = 0
         self._running = False
-        self.setMinimumSize(320, 180)
+        # حجم ثابت كي لا تتمدد الدائرتان وتتباعدا داخل التخطيط
+        self.setFixedSize(320, 180)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.hide()
         self._timer = QTimer(self)
         self._timer.setInterval(60)
@@ -61,9 +63,14 @@ class UpdateGauge(QWidget):
         self.update()
 
     def _circle_rect(self, side):
+        # تُحسب المواضع من العرض الثابت 320 لا من عرض النافذة،
+        # فتظل الدائرتان متجاورتين بفجوة ثابتة 30 بكسل في المنتصف.
         diameter = 130
-        left = int(side * self.width() / 2 - diameter / 2)
-        return QRect(left, 4, diameter, diameter)
+        gap = 30
+        left_start = (self.width() - (diameter * 2 + gap)) // 2
+        left = left_start + side * (diameter + gap)
+        top = (self.height() - diameter) // 2
+        return QRect(left, top, diameter, diameter)
 
     def _center_text(self, painter, rect):
         font = painter.font()

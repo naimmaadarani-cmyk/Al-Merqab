@@ -635,7 +635,7 @@ class CloudSettingsPage(QWidget):
 
         self.update_gauge = UpdateGauge(
             COLORS["success"], COLORS["border"], COLORS["text"], self)
-        ub.addWidget(self.update_gauge)
+        ub.addWidget(self.update_gauge, 0, Qt.AlignHCenter)
         self._blink_timer = QTimer(self)
         self._blink_timer.setInterval(320)
         self._blink_timer.timeout.connect(self._tick_update_blink)
