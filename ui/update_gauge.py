@@ -25,7 +25,7 @@ class UpdateGauge(QWidget):
         self._value = 0
         self._angle = 0
         self._running = False
-        self.setMinimumSize(360, 200)
+        self.setMinimumSize(320, 180)
         self.hide()
         self._timer = QTimer(self)
         self._timer.setInterval(60)
@@ -61,14 +61,14 @@ class UpdateGauge(QWidget):
         self.update()
 
     def _circle_rect(self, side):
-        diameter = 150
+        diameter = 130
         left = int(side * self.width() / 2 - diameter / 2)
         return QRect(left, 4, diameter, diameter)
 
     def _center_text(self, painter, rect):
         font = painter.font()
         font.setBold(True)
-        font.setPointSize(18)
+        font.setPointSize(16)
         painter.setFont(font)
         painter.setPen(self._text)
         painter.drawText(rect, Qt.AlignCenter, f"{self._value}%")

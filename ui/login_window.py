@@ -232,7 +232,16 @@ class LoginWindow(QDialog):
             border: none;
         """)
 
-        subtitle = QLabel("🌳نظام إدارة العائلات والعلاقات الاجتماعية🌳", self.main_frame)
+        try:
+            from ui.cloud_settings_page import load_app_settings
+            _cfg = load_app_settings()
+        except Exception:
+            _cfg = {}
+        _subtitle_text = (
+            _cfg.get("login_subtitle")
+            or "🌳منصة لإدارة البيانات والعلاقات والفعاليات🌳"
+        )
+        subtitle = QLabel(_subtitle_text, self.main_frame)
         subtitle.setGeometry(0, 268, 430, 30)
         subtitle.setAlignment(Qt.AlignCenter)
         _fixed_style(subtitle, f"""

@@ -40,6 +40,7 @@ def load_app_settings() -> dict:
         "app_name": "🌳 جذور",
         "titlebar_title": "",
         "header_title": "",
+        "login_subtitle": "🌳منصة لإدارة البيانات والعلاقات والفعاليات🌳",
         "logo_path": "",
     }
     try:
@@ -548,6 +549,17 @@ class CloudSettingsPage(QWidget):
         header_row.addWidget(self.header_title_edit, 1)
         body.addLayout(header_row)
 
+        login_lbl = QLabel("عنوان شاشة الدخول:")
+        self.login_subtitle_edit = QLineEdit()
+        self.login_subtitle_edit.setPlaceholderText(
+            "الجملة التي تظهر تحت الشعار في تسجيل الدخول")
+        apply_local_style(login_lbl, f"font-weight: bold; color: {COLORS['text']};")
+        apply_local_style(self.login_subtitle_edit, input_qss())
+        login_row = QHBoxLayout()
+        login_row.addWidget(login_lbl)
+        login_row.addWidget(self.login_subtitle_edit, 1)
+        body.addLayout(login_row)
+
         logo_lbl = QLabel("الشعار:")
         self.logo_path_edit = QLineEdit()
         self.logo_path_edit.setPlaceholderText("مسار ملف الصورة...")
@@ -662,6 +674,8 @@ class CloudSettingsPage(QWidget):
         self.app_name_edit.setText(cfg.get("app_name", ""))
         self.titlebar_title_edit.setText(cfg.get("titlebar_title", ""))
         self.header_title_edit.setText(cfg.get("header_title", ""))
+        self.login_subtitle_edit.setText(
+            cfg.get("login_subtitle", "🌳منصة لإدارة البيانات والعلاقات والفعاليات🌳"))
         self.logo_path_edit.setText(cfg.get("logo_path", ""))
         self._update_logo_preview()
         return tab
@@ -802,6 +816,7 @@ class CloudSettingsPage(QWidget):
             "app_name": self.app_name_edit.text().strip(),
             "titlebar_title": self.titlebar_title_edit.text().strip(),
             "header_title": self.header_title_edit.text().strip(),
+            "login_subtitle": self.login_subtitle_edit.text().strip(),
             "logo_path": self.logo_path_edit.text().strip(),
         }
         if not save_app_settings(data):
