@@ -111,7 +111,7 @@ class LoadingOverlay(QWidget):
         self._spinner_label = QLabel("⏳")
         self._spinner_label.setAlignment(Qt.AlignCenter)
         self._spinner_label.setStyleSheet("""
-            font-size: 80px; color: white;
+            font-size: 80px; color: #34D399;
             background: transparent; border: none;
         """)
         layout.addWidget(self._spinner_label)
@@ -123,7 +123,7 @@ class LoadingOverlay(QWidget):
             font-family: "Segoe UI";
             font-size: 24px;
             font-weight: bold;
-            color: white;
+            color: #34D399;
             background: transparent;
             border: none;
             padding: 8px 28px;
@@ -169,8 +169,8 @@ class LoadingOverlay(QWidget):
         self._current_item_label.setStyleSheet("""
             font-family: "Segoe UI";
             font-size: 16px;
-            color: #F8FAFC;
-            background: rgba(255,255,255,0.08);
+            color: #A7F3D0;
+            background: rgba(6,78,59,0.35);
             border-radius: 10px;
             padding: 10px 24px;
             min-width: 400px;
@@ -263,7 +263,7 @@ class LoadingOverlay(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(15, 23, 42, 200))
+        painter.fillRect(self.rect(), QColor(15, 23, 42, 170))
         super().paintEvent(event)
 
 

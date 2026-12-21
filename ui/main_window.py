@@ -835,9 +835,11 @@ class MainWindow(QMainWindow):
         thread.finished.connect(lambda: self._on_upload_finished(thread))
         self.upload_btn.setEnabled(False)
         self.upload_btn.setText("⏳ جارٍ الرفع...")
+        self._show_loading("☁️ جارٍ رفع البيانات إلى السحابة...")
         thread.start()
 
     def _on_upload_finished(self, thread):
+        self._hide_loading()
         result = getattr(thread, "result", None) or {}
         self.upload_btn.setText("☁️ رفع")
         if result.get("ok"):

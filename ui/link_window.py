@@ -930,6 +930,16 @@ class LinkWindow(QWidget):
         self._update_upload_ui()
 
     # --------------------------------------------------------
+    def _busy_show(self, text):
+        window = self.window()
+        if hasattr(window, "_show_loading"):
+            window._show_loading(text)
+
+    def _busy_hide(self):
+        window = self.window()
+        if hasattr(window, "_hide_loading"):
+            window._hide_loading()
+
     def _request_stop(self):
         upload_control.request_stop()
         self.stop_btn.setEnabled(False)
@@ -983,6 +993,7 @@ class LinkWindow(QWidget):
             )
             QApplication.processEvents()
 
+        self._busy_show("🧲 جارٍ الربط التلقائي للأشخاص...")
         try:
             report = link_service.process_batch(
                 percent=DEFAULT_BATCH_PERCENT,
@@ -991,6 +1002,7 @@ class LinkWindow(QWidget):
         except Exception as e:
             import traceback
             traceback.print_exc()
+            self._busy_hide()
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
             upload_control.clear_stop()
@@ -998,6 +1010,7 @@ class LinkWindow(QWidget):
             QMessageBox.critical(self, "خطأ", f"تعذّرت المعالجة:\n{e}")
             return
 
+        self._busy_hide()
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         upload_control.clear_stop()
@@ -1471,6 +1484,7 @@ class LinkWindow(QWidget):
         self.upload_btn.setEnabled(False)
         self.upload_btn.setText("⏳  جارٍ الرفع...")
         self.upload_status_lbl.setText("📤 جارٍ الرفع...")
+        self._busy_show("☁️ جارٍ رفع نتائج الربط إلى السحابة...")
         QApplication.processEvents()
 
         try:
@@ -1485,6 +1499,7 @@ class LinkWindow(QWidget):
             }
 
         # استعادة النص
+        self._busy_hide()
         self.upload_btn.setText("☁️  رفع النتائج إلى السحابة")
 
         if result.get("ok"):

@@ -53,6 +53,7 @@ from services.custom_field_service import custom_field_service
 from services.family_service import family_service
 from services import upload_control
 from ui.classic_light_theme import install_light
+from ui.main_window_widgets import LoadingOverlay
 
 
 # ─── الحقول الأساسية الموجودة فعلاً في البرنامج ───
@@ -599,8 +600,10 @@ class UploaderWindow(QMainWindow):
         root.addLayout(prog_row)
         self.log_view = QTextEdit()
         self.log_view.setReadOnly(True)
-        self.log_view.setMaximumHeight(110)
-        root.addWidget(self.log_view)
+        self.log_view.setMinimumHeight(260)
+        self.log_view.setToolTip("البيانات والرسائل أثناء الرفع — تكبير تلقائي")
+        root.addWidget(self.log_view, 2)
+        self._overlay = LoadingOverlay(self)
 
     def _request_stop(self):
         upload_control.request_stop()
@@ -1096,6 +1099,8 @@ class UploaderWindow(QMainWindow):
             dbm.defer_sync()
 
         pending = {"rows": [], "sync_failed": None}
+        self._overlay.start(
+            "☁️ جارٍ معالجة صفوف Excel ورفعها إلى السحابة...")
         try:
             for n, row in enumerate(self.rows, 1):
                 if upload_control.stop_requested():
@@ -1152,6 +1157,7 @@ class UploaderWindow(QMainWindow):
             self.stop_btn.setEnabled(False)
             self.stop_btn.setText("⏹ إيقاف بعد الصف الحالي")
             upload_control.clear_stop()
+            self._overlay.stop()
 
         msg = (f"معاينة فقط — {total} صف" if dry else
                f"تم: إنشاء {created}، تحديث {updated}، فشل {failed}")
@@ -1180,6 +1186,7 @@ class UploaderWindow(QMainWindow):
         upload_control.clear_stop()
         self.upload_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
+        self._overlay.start("🔄 جارٍ إعادة محاولة رفع البيانات المعلقة...")
         if pending.get("sync_failed"):
             result = dbm.force_sync()
             self._log(
@@ -1224,6 +1231,7 @@ class UploaderWindow(QMainWindow):
         self.stop_btn.setEnabled(False)
         self.stop_btn.setText("⏹ إيقاف بعد الصف الحالي")
         upload_control.clear_stop()
+        self._overlay.stop()
         QMessageBox.information(self, "الاستكمال", "تمت إعادة المحاولة.")
 
     def _clear_cloud(self):

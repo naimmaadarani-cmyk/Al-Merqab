@@ -1125,6 +1125,14 @@ class CloudSettingsPage(QWidget):
         if not choice:
             return
 
+        loading_text = {
+            "download": "⬇️ جارٍ تحميل بيانات السحابة الجديدة...",
+            "upload": "☁️ جارٍ رفع البيانات المحلية إلى السحابة...",
+            "fresh": "🆕 جارٍ إنشاء نسخة محلية جديدة...",
+        }.get(choice, "⏳ جارٍ المعالجة...")
+        main_window = self.window()
+        if hasattr(main_window, "_show_loading"):
+            main_window._show_loading(loading_text)
         try:
             from database import db_manager
             if choice == "download":
@@ -1147,6 +1155,9 @@ class CloudSettingsPage(QWidget):
                 self._set_status(message, "success")
         except Exception as exc:
             self._set_status(f"تعذّرت العملية: {exc}", "danger")
+        finally:
+            if hasattr(main_window, "_hide_loading"):
+                main_window._hide_loading()
 
     def _persist(self):
         ok = save_config({
