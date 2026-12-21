@@ -17,13 +17,14 @@ from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QLineEdit, QCheckBox, QMessageBox,
     QListWidget, QListWidgetItem, QScrollArea, QFrame,
-    QSizePolicy, QTabWidget, QFileDialog, QProgressBar,
-    QDialog, QGridLayout,
+    QSizePolicy, QTabWidget, QFileDialog,
+    QDialog, QGridLayout, QGraphicsOpacityEffect,
 )
 from PyQt5.QtGui import QPixmap
 
 from ui.main_window_utils import COLORS, FONT_FAMILY, fs, apply_local_style
 from ui.main_window_styles import button_qss, input_qss
+from ui.update_gauge import UpdateGauge
 from database import cloud_config as _cloud_cfg
 from database.cloud_adapters import (
     PROVIDERS, PROVIDER_BY_ID, FIELD_LABELS, OPTIONAL_FIELDS,
@@ -610,28 +611,23 @@ class CloudSettingsPage(QWidget):
             self.update_status_lbl, f"color: {COLORS['text_muted']};")
         ub.addWidget(self.update_status_lbl)
 
-        self.update_progress = QProgressBar()
-        self.update_progress.setObjectName("UpdateDownloadProgress")
-        self.update_progress.setRange(0, 100)
-        self.update_progress.setValue(0)
-        self.update_progress.setVisible(False)
-        apply_local_style(self.update_progress, f"""
-            QProgressBar {{
-                background: {COLORS['bg']}; border: 1px solid {COLORS['border']};
-                border-radius: 8px; height: 16px; text-align: center;
-                font-size: 11px; color: {COLORS['text']};
-            }}
-            QProgressBar::chunk {{ background: {COLORS['success']}; border-radius: 7px; }}
+        # نص ثابت الحجم — الوميض بالشفافية فقط حتى لا يتغيّر مقاسه
+        apply_local_style(self.update_status_lbl, f"""
+            font-weight:bold; color:{COLORS['success']};
+            background:{COLORS['success']}22;
+            border-radius:6px; padding:4px 8px;
         """)
-        ub.addWidget(self.update_progress)
+        self.update_status_lbl.setMinimumHeight(32)
+        self._blink_effect = QGraphicsOpacityEffect(self.update_status_lbl)
+        self.update_status_lbl.setGraphicsEffect(self._blink_effect)
+
+        self.update_gauge = UpdateGauge(
+            COLORS["success"], COLORS["border"], COLORS["text"], self)
+        ub.addWidget(self.update_gauge)
         self._blink_timer = QTimer(self)
         self._blink_timer.setInterval(320)
         self._blink_timer.timeout.connect(self._tick_update_blink)
-        self._fill_timer = QTimer(self)
-        self._fill_timer.setInterval(70)
-        self._fill_timer.timeout.connect(self._tick_update_progress)
         self._blink_on = False
-        self._fill_phase = 0
 
         upd_row = QHBoxLayout()
         self.check_update_btn = QPushButton("🔄 التحقق من التحديث")
@@ -710,44 +706,21 @@ class CloudSettingsPage(QWidget):
         webbrowser.open(url)
 
     def _tick_update_blink(self):
+        # تغيير الشفافية فقط: النص ومقاسه لا يتغيران أبدًا
         self._blink_on = not self._blink_on
-        if self._blink_on:
-            apply_local_style(self.update_status_lbl, f"""
-                font-weight:bold; color:{COLORS['success']};
-                background:{COLORS['success']}22;
-                border-radius:6px; padding:4px 8px;
-            """)
-            self.update_status_lbl.setText("⏳ جارٍ تنزيل التحديث...")
-        else:
-            apply_local_style(
-                self.update_status_lbl, f"color:{COLORS['text_muted']};")
-            self.update_status_lbl.setText("⏳ جارٍ تنزيل التحديث")
-
-    def _tick_update_progress(self):
-        steps = (8, 1, 3)   # سريع، بطيء، متوسط
-        value = self.update_progress.value() + steps[min(self._fill_phase, 2)]
-        if value >= 100:
-            self._fill_phase += 1
-            if self._fill_phase >= 3:
-                self._fill_timer.stop()
-                self.update_progress.setValue(100)
-                return
-            value = 0
-        self.update_progress.setValue(value)
+        self._blink_effect.setOpacity(1.0 if self._blink_on else 0.45)
 
     def _start_update_animation(self):
         self._blink_on = False
-        self._fill_phase = 0
-        self.update_progress.setValue(0)
-        self.update_progress.setVisible(True)
+        self._blink_effect.setOpacity(1.0)
+        self.update_status_lbl.setText("⏳ جارٍ تنزيل التحديث...")
         self._blink_timer.start()
-        self._fill_timer.start()
+        self.update_gauge.start()
 
     def _stop_update_animation(self):
         self._blink_timer.stop()
-        self._fill_timer.stop()
-        self.update_progress.setVisible(False)
-        self.update_progress.setValue(0)
+        self._blink_effect.setOpacity(1.0)
+        self.update_gauge.stop()
 
     def _install_update(self):
         """تنزيل الإصدار الجديد وتثبيته في نفس مجلد البرنامج مع حفظ البيانات."""
