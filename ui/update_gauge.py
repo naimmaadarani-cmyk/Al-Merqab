@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-update_gauge.py — مؤشر تنزيل التحديث.
+update_gauge.py — مؤشرا تنزيل دائريان بجانب بعضهما.
 
-شريطان في عنصر واحد:
-  • قوس نصف دائري غير محدد (Indeterminate) يدور باستمرار.
-  • شريط مقطّع محدد (Determinate) يمتلئ من 0 إلى 100.
+  • الأيسر: قوس دائري غير محدد (Indeterminate) يدور باستمرار.
+  • الأيمن: دائرة مقطّعة محددة (Determinate) تمتلئ من 0 إلى 100.
+
+في منتصف كل دائرة تظهر النسبة المئوية.
 """
 
 from PyQt5.QtCore import Qt, QTimer, QRect
-from PyQt5.QtGui import QPainter, QPen, QColor, QBrush
+from PyQt5.QtGui import QPainter, QPen, QColor
 from PyQt5.QtWidgets import QWidget
 
 
@@ -24,7 +25,7 @@ class UpdateGauge(QWidget):
         self._value = 0
         self._angle = 0
         self._running = False
-        self.setMinimumSize(280, 150)
+        self.setMinimumSize(520, 270)
         self.hide()
         self._timer = QTimer(self)
         self._timer.setInterval(60)
@@ -53,46 +54,49 @@ class UpdateGauge(QWidget):
         return self._running
 
     def _tick(self):
-        self._angle = (self._angle + 8) % 180
-        # ثلاث مراحل: سريع، بطيء، متوسط
-        steps = (8, 1, 3)
+        self._angle = (self._angle + 7) % 360
+        steps = (8, 1, 3)   # سريع، بطيء، متوسط
         phase = 0 if self._value < 45 else (1 if self._value < 70 else 2)
         self._value = min(100, self._value + steps[phase])
         self.update()
 
+    def _circle_rect(self, side):
+        diameter = 220
+        left = int(side * self.width() / 2 - diameter / 2)
+        return QRect(left, 6, diameter, diameter)
+
+    def _center_text(self, painter, rect):
+        font = painter.font()
+        font.setBold(True)
+        font.setPointSize(24)
+        painter.setFont(font)
+        painter.setPen(self._text)
+        painter.drawText(rect, Qt.AlignCenter, f"{self._value}%")
+        small = painter.font()
+        small.setPointSize(9)
+        painter.setFont(small)
+
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
-        width, height = self.width(), self.height()
 
-        # القوس نصف الدائري
-        arc_rect = QRect(30, 4, width - 60, max(40, height - 78))
-        track_pen = QPen(self._track, 11, Qt.SolidLine, Qt.RoundCap)
-        painter.setPen(track_pen)
-        painter.drawArc(arc_rect, 180 * 16, 180 * 16)
-        active = QPen(self._accent, 11, Qt.SolidLine, Qt.RoundCap)
-        painter.setPen(active)
-        painter.drawArc(arc_rect, int((180 + self._angle) * 16), 46 * 16)
+        left_rect = self._circle_rect(0)
+        right_rect = self._circle_rect(1)
 
-        painter.setPen(self._text)
-        font = painter.font()
-        font.setBold(True)
-        font.setPointSize(10)
-        painter.setFont(font)
-        painter.drawText(
-            QRect(0, arc_rect.bottom() - 6, width, 24),
-            Qt.AlignCenter, f"{self._value}%")
+        # ── الدائرة غير المحددة ──
+        painter.setPen(QPen(self._track, 14, Qt.SolidLine, Qt.RoundCap))
+        painter.drawArc(left_rect, 0, 5760)
+        painter.setPen(QPen(self._accent, 14, Qt.SolidLine, Qt.RoundCap))
+        painter.drawArc(left_rect, int(self._angle * 16), 92 * 16)
+        self._center_text(painter, left_rect)
 
-        # الشريط المقطّع
-        bar_y = height - 28
-        margin = 14
-        gap = 3
-        segment_width = (width - 2 * margin - gap * (self.SEGMENTS - 1)) \
-            / self.SEGMENTS
+        # ── الدائرة المقطّعة المحددة ──
         filled = round(self._value / 100 * self.SEGMENTS)
+        segment_span = 360 / self.SEGMENTS
         for index in range(self.SEGMENTS):
-            rect = QRect(
-                int(margin + index * (segment_width + gap)), bar_y,
-                max(2, int(segment_width)), 13)
+            start = int(index * segment_span * 16)
+            span = int((segment_span - 4) * 16)
             color = self._accent if index < filled else self._track
-            painter.fillRect(rect, QBrush(color))
+            painter.setPen(QPen(color, 14, Qt.SolidLine, Qt.RoundCap))
+            painter.drawArc(right_rect, start, span)
+        self._center_text(painter, right_rect)
