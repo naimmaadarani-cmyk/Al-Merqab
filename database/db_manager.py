@@ -112,6 +112,10 @@ def upload_now() -> dict:
         return {"ok": False, "error": "لا يوجد اتصال Turso مفعّل"}
     try:
         from . import turso_http
+        schema = turso_http.push_schema(
+            active.get("url", ""), active.get("token", ""))
+        if not schema.get("ok"):
+            return {"ok": False, "error": schema.get("error")}
         turso_http.push_all(
             LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))
         _PENDING_UPLOAD = False
@@ -139,6 +143,38 @@ def reload_config():
     _close_global_conn()
 
 
+def backup_local_db() -> str:
+    """نسخة احتياطية مؤرخة من قاعدة البيانات المحلية."""
+    import shutil
+    from datetime import datetime
+
+    _close_global_conn()
+    base = Path(LOCAL_DB_FILE)
+    backup = base.parent / (
+        "local_family_backup_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".db")
+    if base.exists():
+        shutil.copy2(base, backup)
+    return str(backup)
+
+
+def reset_local_replica() -> dict:
+    """أرشفة القاعدة الحالية وإنشاء نسخة محلية جديدة من السحابة النشطة."""
+    backup = backup_local_db()
+    for suffix in ("", "-wal", "-shm", "-info"):
+        target = Path(str(LOCAL_DB_FILE) + suffix)
+        try:
+            target.unlink()
+        except FileNotFoundError:
+            pass
+    db._init_schema()
+    result = initial_sync()
+    # السحب يُفرغ جدول users، لذا نضمن admin بعده لا قبله
+    from services.user_service import user_service
+    user_service.ensure_default_admin()
+    result["backup"] = backup
+    return result
+
+
 def initial_sync() -> dict:
     """
     سحب أولي من السحابة عند التشغيل أو بعد حفظ الإعدادات.
@@ -155,6 +191,10 @@ def initial_sync() -> dict:
 
     try:
         from . import turso_http
+        schema = turso_http.push_schema(
+            active.get("url", ""), active.get("token", ""))
+        if not schema.get("ok"):
+            return {"ok": False, "skipped": False, "error": schema.get("error")}
         with _suppress_pending():
             count = turso_http.pull_all(
                 LOCAL_DB_FILE, active.get("url", ""), active.get("token", ""))

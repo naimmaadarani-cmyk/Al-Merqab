@@ -1035,24 +1035,52 @@ class CloudSettingsPage(QWidget):
             QMessageBox.critical(self, "خطأ", "تعذّر حفظ الإعدادات")
             return
         self.reload()
-        # سحب أولي فوري حتى تظهر البيانات قبل إعادة تشغيل التطبيق
+        self._choose_cloud_action(cfg)
+
+    def _choose_cloud_action(self, cfg):
+        """سؤال المستخدم بعد تغيير الاتصال: أي بيانات نعرض/نرفع؟"""
+        if cfg.get("provider") != "turso" or not cfg.get("enabled"):
+            self._set_status(
+                "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة", "success")
+            return
+
+        box = QMessageBox(self)
+        box.setWindowTitle("بعد تغيير الاتصال")
+        box.setText("تم حفظ الاتصال الجديد. ماذا تريد أن تفعل بالبيانات؟")
+        box.setInformativeText(
+            "سيتم إنشاء جداول السحابة الجديدة تلقائيًا إن لم تكن موجودة.")
+        download = box.addButton(
+            "⬇️ تحميل السحابة الجديدة (نسخة احتياطية)", QMessageBox.AcceptRole)
+        upload = box.addButton(
+            "⬆️ رفع المحلي إلى السحابة الجديدة", QMessageBox.ActionRole)
+        fresh = box.addButton(
+            "🆕 نسخة محلية جديدة", QMessageBox.ActionRole)
+        box.addButton("✋ الإبقاء على المحلي", QMessageBox.RejectRole)
+        box.exec_()
+        clicked = box.clickedButton()
+
         try:
             from database import db_manager
-            sync_result = db_manager.initial_sync()
-            if sync_result.get("error"):
-                self._set_status(
-                    "تم الحفظ، لكن: " + sync_result["error"], "danger")
-            elif sync_result.get("ok"):
-                self._set_status(
-                    "تم الحفظ وسُحبت بيانات السحابة ✅", "success")
+            if clicked is download:
+                db_manager.backup_local_db()
+                result = db_manager.initial_sync()
+                message = "تم تحميل بيانات السحابة الجديدة ✅"
+            elif clicked is upload:
+                result = db_manager.upload_now()
+                message = "تم رفع البيانات المحلية إلى السحابة الجديدة ✅"
+            elif clicked is fresh:
+                result = db_manager.reset_local_replica()
+                message = "تم إنشاء نسخة محلية جديدة من السحابة ✅"
             else:
-                self._set_status(
-                    "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة",
-                    "success")
-        except Exception:
-            self._set_status(
-                "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة",
-                "success")
+                result = {"ok": True}
+                message = "تم تغيير الاتصال — البيانات المحلية كما هي ✅"
+            if result.get("error"):
+                self._set_status("تعذّرت العملية: " + str(result["error"]),
+                                 "danger")
+            else:
+                self._set_status(message, "success")
+        except Exception as exc:
+            self._set_status(f"تعذّرت العملية: {exc}", "danger")
 
     def _persist(self):
         ok = save_config({

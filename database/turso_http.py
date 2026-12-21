@@ -219,4 +219,52 @@ def push_all(local_db_path, url, token):
         conn.close()
 
 
-__all__ = ["normalize_url", "query", "test", "pull_all", "push_all"]
+def push_schema(url, token) -> dict:
+    """إنشاء جداول قاعدة جديدة على السحابة من schema.sql المحلي."""
+    from pathlib import Path
+
+    schema_path = Path(__file__).resolve().parent / "schema.sql"
+    if not schema_path.exists():
+        return {"ok": False, "error": "schema.sql غير موجود", "statements": 0}
+    sql_text = schema_path.read_text(encoding="utf-8")
+    statements = []
+    for line in sql_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("--") or not stripped:
+            continue
+        statements.append(line)
+    chunks = [chunk.strip() for chunk in "\n".join(statements).split(";")]
+    creates = [
+        chunk for chunk in chunks
+        if chunk.upper().startswith("CREATE TABLE")
+    ]
+    indexes = [
+        chunk for chunk in chunks
+        if chunk.upper().startswith("CREATE INDEX")
+    ]
+    ordered = creates + indexes
+    if not ordered:
+        return {"ok": False, "error": "لم يُعثر على جداول في schema.sql",
+                "statements": 0}
+    sent = 0
+    try:
+        for start in range(0, len(ordered), 20):
+            requests = [{
+                "type": "execute",
+                "stmt": {"sql": "PRAGMA foreign_keys=OFF"},
+            }]
+            for statement in ordered[start:start + 20]:
+                requests.append({
+                    "type": "execute",
+                    "stmt": {"sql": statement},
+                })
+            _pipeline(url, token, requests)
+            sent += len(requests) - 1
+        return {"ok": True, "statements": sent, "error": None}
+    except Exception as exc:
+        return {"ok": False, "statements": sent, "error": str(exc)}
+
+
+__all__ = [
+    "normalize_url", "query", "test", "pull_all", "push_all", "push_schema",
+]

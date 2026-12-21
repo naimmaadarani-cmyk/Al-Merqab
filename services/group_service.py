@@ -152,7 +152,7 @@ class GroupService:
             pname = person["full_name"] if person else f"#{person_id}"
             raise ValueError(
                 f"⚠️  «{pname}» موجود بالفعل في مجموعة «{other['name']}».\n"
-                f"يجب إزالته من تلك المجموعة أولًا."
+                f"عليك إزالته من تلك المجموعة أولًا."
             )
 
         db.execute(
