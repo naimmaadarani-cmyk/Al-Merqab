@@ -727,8 +727,7 @@ class MainWindow(QMainWindow):
         # 🆕 زر الثيم كقائمة منسدلة
         self.theme_btn = QPushButton("☀️ الفاتح")
         self.theme_btn.setObjectName("ThemeToggle")
-        self.theme_btn.setFixedHeight(32)
-        self.theme_btn.setMinimumWidth(100)
+        self.theme_btn.setMinimumHeight(26)
         self.theme_btn.setCursor(Qt.PointingHandCursor)
         
         # إنشاء القائمة المنسدلة
@@ -758,7 +757,7 @@ class MainWindow(QMainWindow):
         # زر الإعدادات بجانب زر الثيم مباشرة
         self.cloud_btn = QPushButton("⚙️ الإعدادات")
         self.cloud_btn.setObjectName("CloudSettingsBtn")
-        self.cloud_btn.setFixedSize(120, 32)
+        self.cloud_btn.setMinimumHeight(26)
         self.cloud_btn.setCursor(Qt.PointingHandCursor)
         self.cloud_btn.setToolTip("⚙️ الإعدادات")
         apply_local_style(self.cloud_btn, f"""
@@ -767,9 +766,10 @@ class MainWindow(QMainWindow):
                 color: #FFFFFF;
                 border: none;
                 border-radius: 6px;
-                font-size: 13px;
+                font-family: "{FONT_FAMILY}";
+                font-size: {fs(11)}px;
                 font-weight: bold;
-                padding: 0 8px;
+                padding: 3px 10px;
             }}
             QPushButton#CloudSettingsBtn:hover {{
                 background-color: {COLORS['success_hover']};
@@ -782,14 +782,17 @@ class MainWindow(QMainWindow):
         # زر رفع التغييرات إلى السحابة — يظهر مفعّلًا عند الحاجة فقط
         self.upload_btn = QPushButton("☁️ رفع")
         self.upload_btn.setObjectName("UploadBtn")
-        self.upload_btn.setFixedSize(82, 32)
+        self.upload_btn.setMinimumHeight(26)
         self.upload_btn.setEnabled(False)
         self.upload_btn.setCursor(Qt.PointingHandCursor)
         self.upload_btn.setToolTip("لا توجد تغييرات تحتاج رفعًا")
         apply_local_style(self.upload_btn, f"""
             QPushButton#UploadBtn {{
                 background-color: {COLORS['primary']}; color:#FFFFFF;
-                border:none; border-radius:6px; font-size:13px; font-weight:bold;
+                border:none; border-radius:6px;
+                font-family: "{FONT_FAMILY}";
+                font-size: {fs(11)}px; font-weight:bold;
+                padding: 3px 10px;
             }}
             QPushButton#UploadBtn:disabled {{
                 background-color:#9CA3AF; color:#E5E7EB;
@@ -940,8 +943,10 @@ class MainWindow(QMainWindow):
                     background-color: {panel};
                     color: {text_color};
                     border: none;
-                    border-radius: 8px;
-                    padding: 0 12px;
+                    border-radius: 6px;
+                    padding: 3px 10px;
+                    font-family: "{FONT_FAMILY}";
+                    font-size: {fs(11)}px;
                     font-weight: bold;
                 }}
             """)
