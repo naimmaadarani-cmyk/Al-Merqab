@@ -18,6 +18,7 @@ from PyQt5.QtWidgets import (
     QComboBox, QLineEdit, QCheckBox, QMessageBox,
     QListWidget, QListWidgetItem, QScrollArea, QFrame,
     QSizePolicy, QTabWidget, QFileDialog, QProgressBar,
+    QDialog, QGridLayout,
 )
 from PyQt5.QtGui import QPixmap
 
@@ -80,6 +81,46 @@ def load_config() -> dict:
 
 def save_config(data: dict) -> bool:
     return _cloud_cfg.save(data)
+
+
+class CloudSwitchDialog(QDialog):
+    """اختيار ماذا نفعل بالبيانات بعد تغيير الاتصال — زرّان في كل سطر."""
+
+    OPTIONS = [
+        ("download", "⬇️ تحميل السحابة الجديدة\n(نسخة احتياطية)", "success"),
+        ("upload", "⬆️ رفع المحلي\nإلى السحابة الجديدة", "primary"),
+        ("fresh", "🆕 نسخة محلية جديدة\nمن السحابة", "purple"),
+        ("keep", "✋ الإبقاء على المحلي\nبلا سحب", "warning"),
+    ]
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("بعد تغيير الاتصال")
+        self.action = None
+        layout = QGridLayout(self)
+        info = QLabel(
+            "تم حفظ الاتصال الجديد. ماذا تريد أن تفعل بالبيانات؟\n"
+            "ستُنشأ جداول السحابة الجديدة تلقائيًا إن لم تكن موجودة.")
+        info.setWordWrap(True)
+        layout.addWidget(info, 0, 0, 1, 2)
+        for index, (key, label, color) in enumerate(self.OPTIONS):
+            button = QPushButton(label)
+            button.setCursor(Qt.PointingHandCursor)
+            button.setMinimumHeight(58)
+            button.setStyleSheet(f"""
+                QPushButton {{
+                    background-color: {COLORS[color]}; color:#FFFFFF;
+                    border:none; border-radius:10px; padding:8px 12px;
+                    font-weight:bold; font-size:13px;
+                }}
+                QPushButton:hover {{ background-color: {COLORS[color + '_hover']}; }}
+            """)
+            button.clicked.connect(lambda _, value=key: self._choose(value))
+            layout.addWidget(button, 1 + index // 2, index % 2)
+
+    def _choose(self, value):
+        self.action = value
+        self.accept()
 
 
 class CloudSettingsPage(QWidget):
@@ -1105,31 +1146,22 @@ class CloudSettingsPage(QWidget):
                 "تم الحفظ — المزامنة تشمل كل الاتصالات المفعّلة", "success")
             return
 
-        box = QMessageBox(self)
-        box.setWindowTitle("بعد تغيير الاتصال")
-        box.setText("تم حفظ الاتصال الجديد. ماذا تريد أن تفعل بالبيانات؟")
-        box.setInformativeText(
-            "سيتم إنشاء جداول السحابة الجديدة تلقائيًا إن لم تكن موجودة.")
-        download = box.addButton(
-            "⬇️ تحميل السحابة الجديدة (نسخة احتياطية)", QMessageBox.AcceptRole)
-        upload = box.addButton(
-            "⬆️ رفع المحلي إلى السحابة الجديدة", QMessageBox.ActionRole)
-        fresh = box.addButton(
-            "🆕 نسخة محلية جديدة", QMessageBox.ActionRole)
-        box.addButton("✋ الإبقاء على المحلي", QMessageBox.RejectRole)
-        box.exec_()
-        clicked = box.clickedButton()
+        dialog = CloudSwitchDialog(self)
+        dialog.exec_()
+        choice = dialog.action
+        if not choice:
+            return
 
         try:
             from database import db_manager
-            if clicked is download:
+            if choice == "download":
                 db_manager.backup_local_db()
                 result = db_manager.initial_sync()
                 message = "تم تحميل بيانات السحابة الجديدة ✅"
-            elif clicked is upload:
+            elif choice == "upload":
                 result = db_manager.upload_now()
                 message = "تم رفع البيانات المحلية إلى السحابة الجديدة ✅"
-            elif clicked is fresh:
+            elif choice == "fresh":
                 result = db_manager.reset_local_replica()
                 message = "تم إنشاء نسخة محلية جديدة من السحابة ✅"
             else:
