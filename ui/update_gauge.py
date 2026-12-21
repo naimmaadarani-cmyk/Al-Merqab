@@ -25,7 +25,7 @@ class UpdateGauge(QWidget):
         self._value = 0
         self._angle = 0
         self._running = False
-        self.setMinimumSize(520, 270)
+        self.setMinimumSize(360, 200)
         self.hide()
         self._timer = QTimer(self)
         self._timer.setInterval(60)
@@ -61,14 +61,14 @@ class UpdateGauge(QWidget):
         self.update()
 
     def _circle_rect(self, side):
-        diameter = 220
+        diameter = 150
         left = int(side * self.width() / 2 - diameter / 2)
-        return QRect(left, 6, diameter, diameter)
+        return QRect(left, 4, diameter, diameter)
 
     def _center_text(self, painter, rect):
         font = painter.font()
         font.setBold(True)
-        font.setPointSize(24)
+        font.setPointSize(18)
         painter.setFont(font)
         painter.setPen(self._text)
         painter.drawText(rect, Qt.AlignCenter, f"{self._value}%")
@@ -84,9 +84,9 @@ class UpdateGauge(QWidget):
         right_rect = self._circle_rect(1)
 
         # ── الدائرة غير المحددة ──
-        painter.setPen(QPen(self._track, 14, Qt.SolidLine, Qt.RoundCap))
+        painter.setPen(QPen(self._track, 10, Qt.SolidLine, Qt.RoundCap))
         painter.drawArc(left_rect, 0, 5760)
-        painter.setPen(QPen(self._accent, 14, Qt.SolidLine, Qt.RoundCap))
+        painter.setPen(QPen(self._accent, 10, Qt.SolidLine, Qt.RoundCap))
         painter.drawArc(left_rect, int(self._angle * 16), 92 * 16)
         self._center_text(painter, left_rect)
 
@@ -97,6 +97,6 @@ class UpdateGauge(QWidget):
             start = int(index * segment_span * 16)
             span = int((segment_span - 4) * 16)
             color = self._accent if index < filled else self._track
-            painter.setPen(QPen(color, 14, Qt.SolidLine, Qt.RoundCap))
+            painter.setPen(QPen(color, 10, Qt.SolidLine, Qt.RoundCap))
             painter.drawArc(right_rect, start, span)
         self._center_text(painter, right_rect)
