@@ -151,6 +151,62 @@ DYNAMIC_COMBO_FIELDS = {
 }
 
 # ============================================================
+#  ألوان أزرار الشريط العلوي (متدرجة من لون القائمة الجانبية)
+# ============================================================
+def _toolbar_rgb(value, fallback="#047857"):
+    """يحوّل لون QSS إلى (r, g, b)، ويقبل #RGB و #RRGGBB و rgb()/rgba()."""
+    text = str(value or "").strip()
+    if text.startswith(("rgb(", "rgba(")):
+        nums = [int(n) for n in __import__("re").findall(r"\d+", text)[:3]]
+        if len(nums) == 3:
+            return tuple(max(0, min(255, n)) for n in nums)
+    if text.startswith("#"):
+        raw = text[1:]
+        if len(raw) == 3:
+            raw = "".join(ch * 2 for ch in raw)
+        if len(raw) == 6:
+            try:
+                return tuple(int(raw[i:i + 2], 16) for i in (0, 2, 4))
+            except ValueError:
+                pass
+    return _toolbar_rgb(fallback, "#047857")
+
+
+def _toolbar_mix(first, second, ratio):
+    """مزج لونين بنسبة ratio من اللون الثاني، بالنظام الست عشري #RRGGBB."""
+    a = _toolbar_rgb(first)
+    b = _toolbar_rgb(second)
+    return "#" + "".join(
+        f"{round(x + (y - x) * ratio):02X}" for x, y in zip(a, b)
+    )
+
+
+def toolbar_button_palette():
+    """
+    ثلاث درجات متناسقة: غامقة (لون القائمة الجانبية) ← متوسطة ← فاتحة غير مضيئة.
+    تُشتقّ من ثيم التطبيق النشط، فتتناسق تلقائيًا مع الثيمات الأخرى.
+    """
+    base = (COLORS.get("editor_sidebar_color")
+            or COLORS.get("sidebar_bg")
+            or COLORS.get("sidebar")
+            or COLORS.get("sidebar_green")
+            or "#047857")
+    dark = "#%02X%02X%02X" % _toolbar_rgb(base, "#047857")
+    bg = COLORS.get("bg", "#F4F6F9")
+    return {
+        "dark": dark,
+        "mid": _toolbar_mix(dark, "#FFFFFF", 0.13),
+        "light": _toolbar_mix(dark, "#FFFFFF", 0.22),
+        "hover_dark": _toolbar_mix(dark, "#FFFFFF", 0.05),
+        "hover_mid": _toolbar_mix(dark, "#FFFFFF", 0.18),
+        "hover_light": _toolbar_mix(dark, "#FFFFFF", 0.28),
+        "disabled_bg": _toolbar_mix(dark, bg, 0.80),
+        "disabled_text": COLORS.get("text", "#1E2A3A"),
+        "text": COLORS.get("text_on_dark", "#ECF0F1"),
+    }
+
+
+# ============================================================
 #  محاذاة النص الذكية
 # ============================================================
 def smart_text_align(text):
@@ -226,4 +282,5 @@ __all__ = [
     "FAMILIES_PAGE_SIZE_DEFAULT",
     "DYNAMIC_COMBO_FIELDS",
     "smart_text_align",
+    "toolbar_button_palette",
 ]

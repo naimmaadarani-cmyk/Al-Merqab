@@ -181,6 +181,7 @@ from ui.excel_filter_widget import ExcelFilterButton, ExcelFilterPopup
 # ═══════════════════════════════════════════════════════════
 from ui.main_window_utils import (
     LOGO_PATH, FONT_FAMILY, FONT_SCALE, fs, COLORS, apply_local_style,
+    toolbar_button_palette,
     DYNAMIC_COMBO_FIELDS, smart_text_align,
     SIDEBAR_EXPANDED_WIDTH, SIDEBAR_COLLAPSED_WIDTH,
     SIDEBAR_MAX_WIDTH, SIDEBAR_ANIM_DURATION, SIDEBAR_TEXT_THRESHOLD,
@@ -760,21 +761,6 @@ class MainWindow(QMainWindow):
         self.cloud_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
         self.cloud_btn.setCursor(Qt.PointingHandCursor)
         self.cloud_btn.setToolTip("⚙️ الإعدادات")
-        apply_local_style(self.cloud_btn, f"""
-            QPushButton#CloudSettingsBtn {{
-                background-color: {COLORS['success']};
-                color: #FFFFFF;
-                border: none;
-                border-radius: 6px;
-                font-family: "{FONT_FAMILY}";
-                font-size: {fs(11)}px;
-                font-weight: bold;
-                padding: 3px 10px;
-            }}
-            QPushButton#CloudSettingsBtn:hover {{
-                background-color: {COLORS['success_hover']};
-            }}
-        """)
         self.cloud_btn.clicked.connect(
             lambda: self.switch_page("cloud_settings"))
         layout.addWidget(self.cloud_btn)
@@ -786,18 +772,6 @@ class MainWindow(QMainWindow):
         self.upload_btn.setEnabled(False)
         self.upload_btn.setCursor(Qt.PointingHandCursor)
         self.upload_btn.setToolTip("لا توجد تغييرات تحتاج رفعًا")
-        apply_local_style(self.upload_btn, f"""
-            QPushButton#UploadBtn {{
-                background-color: {COLORS['primary']}; color:#FFFFFF;
-                border:none; border-radius:6px;
-                font-family: "{FONT_FAMILY}";
-                font-size: {fs(11)}px; font-weight:bold;
-                padding: 3px 10px;
-            }}
-            QPushButton#UploadBtn:disabled {{
-                background-color:#9CA3AF; color:#E5E7EB;
-            }}
-        """)
         self.upload_btn.clicked.connect(self._upload_pending_data)
         layout.addWidget(self.upload_btn)
         self._upload_timer = QTimer(self)
@@ -924,35 +898,45 @@ class MainWindow(QMainWindow):
             else:
                 self.theme_btn.setText(f"🎨 {current}")
 
-            # دائمًا بنفس لون القائمة الجانبية ونص أزرارها
-            if current == "light":
-                panel = COLORS.get("editor_sidebar_color") or "#047857"
-            elif current == "dark":
-                panel = "#065F46"
-            elif current == "corporate":
-                panel = (COLORS.get("sidebar_bg")
-                         or COLORS.get("sidebar_green", "#1E293B"))
-            elif current == "daccord":
-                panel = "#142B4A"
-            else:
-                panel = (COLORS.get("sidebar_bg")
-                         or COLORS.get("sidebar_green", "#047857"))
-            text_color = COLORS.get("text_on_dark", "#ECF0F1")
-            apply_local_style(self.theme_btn, f"""
-                QPushButton#ThemeToggle {{
-                    background-color: {panel};
-                    color: {text_color};
-                    border: none;
-                    border-radius: 6px;
-                    padding: 3px 10px;
-                    font-family: "{FONT_FAMILY}";
-                    font-size: {fs(11)}px;
-                    font-weight: bold;
-                }}
-            """)
+            self._apply_toolbar_styles()
 
         except Exception as e:
             print(f"[_update_theme_button] {e}")
+
+    def _apply_toolbar_styles(self):
+        """أزرار الثيم والإعدادات والرفع بدرجات متناسقة من لون القائمة الجانبية."""
+        try:
+            if not hasattr(self, "theme_btn"):
+                return
+            p = toolbar_button_palette()
+            common = (
+                f'font-family: "{FONT_FAMILY}"; font-size: {fs(11)}px; '
+                "font-weight: bold; padding: 3px 10px; "
+                "border: none; border-radius: 6px;"
+            )
+
+            def qss(name, bg, hover):
+                return (
+                    f"QPushButton#{name} {{ background-color: {bg}; "
+                    f"color: {p['text']}; {common} }} "
+                    f"QPushButton#{name}:hover {{ background-color: {hover}; }}"
+                )
+
+            apply_local_style(
+                self.theme_btn,
+                qss("ThemeToggle", p["dark"], p["hover_dark"]))
+            apply_local_style(
+                self.cloud_btn,
+                qss("CloudSettingsBtn", p["mid"], p["hover_mid"]))
+            apply_local_style(
+                self.upload_btn,
+                qss("UploadBtn", p["light"], p["hover_light"]) +
+                f" QPushButton#UploadBtn:disabled {{ "
+                f"background-color: {p['disabled_bg']}; "
+                f"color: {p['disabled_text']}; }}"
+            )
+        except Exception as e:
+            print(f"[_apply_toolbar_styles] {e}")
 
     def _update_clock(self):
         self.clock_label.setText(QTime.currentTime().toString("hh:mm AP"))
