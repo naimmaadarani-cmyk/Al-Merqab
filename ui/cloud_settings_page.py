@@ -12,12 +12,12 @@
 import uuid
 from pathlib import Path
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QComboBox, QLineEdit, QCheckBox, QMessageBox,
     QListWidget, QListWidgetItem, QScrollArea, QFrame,
-    QSizePolicy, QTabWidget, QFileDialog,
+    QSizePolicy, QTabWidget, QFileDialog, QProgressBar,
 )
 from PyQt5.QtGui import QPixmap
 
@@ -569,6 +569,29 @@ class CloudSettingsPage(QWidget):
             self.update_status_lbl, f"color: {COLORS['text_muted']};")
         ub.addWidget(self.update_status_lbl)
 
+        self.update_progress = QProgressBar()
+        self.update_progress.setObjectName("UpdateDownloadProgress")
+        self.update_progress.setRange(0, 100)
+        self.update_progress.setValue(0)
+        self.update_progress.setVisible(False)
+        apply_local_style(self.update_progress, f"""
+            QProgressBar {{
+                background: {COLORS['bg']}; border: 1px solid {COLORS['border']};
+                border-radius: 8px; height: 16px; text-align: center;
+                font-size: 11px; color: {COLORS['text']};
+            }}
+            QProgressBar::chunk {{ background: {COLORS['success']}; border-radius: 7px; }}
+        """)
+        ub.addWidget(self.update_progress)
+        self._blink_timer = QTimer(self)
+        self._blink_timer.setInterval(320)
+        self._blink_timer.timeout.connect(self._tick_update_blink)
+        self._fill_timer = QTimer(self)
+        self._fill_timer.setInterval(70)
+        self._fill_timer.timeout.connect(self._tick_update_progress)
+        self._blink_on = False
+        self._fill_phase = 0
+
         upd_row = QHBoxLayout()
         self.check_update_btn = QPushButton("🔄 التحقق من التحديث")
         self.check_update_btn.setCursor(Qt.PointingHandCursor)
@@ -645,6 +668,46 @@ class CloudSettingsPage(QWidget):
             "https://github.com/naimmaadarani-cmyk/jozoor/releases")
         webbrowser.open(url)
 
+    def _tick_update_blink(self):
+        self._blink_on = not self._blink_on
+        if self._blink_on:
+            apply_local_style(self.update_status_lbl, f"""
+                font-weight:bold; color:{COLORS['success']};
+                background:{COLORS['success']}22;
+                border-radius:6px; padding:4px 8px;
+            """)
+            self.update_status_lbl.setText("⏳ جارٍ تنزيل التحديث...")
+        else:
+            apply_local_style(
+                self.update_status_lbl, f"color:{COLORS['text_muted']};")
+            self.update_status_lbl.setText("⏳ جارٍ تنزيل التحديث")
+
+    def _tick_update_progress(self):
+        steps = (8, 1, 3)   # سريع، بطيء، متوسط
+        value = self.update_progress.value() + steps[min(self._fill_phase, 2)]
+        if value >= 100:
+            self._fill_phase += 1
+            if self._fill_phase >= 3:
+                self._fill_timer.stop()
+                self.update_progress.setValue(100)
+                return
+            value = 0
+        self.update_progress.setValue(value)
+
+    def _start_update_animation(self):
+        self._blink_on = False
+        self._fill_phase = 0
+        self.update_progress.setValue(0)
+        self.update_progress.setVisible(True)
+        self._blink_timer.start()
+        self._fill_timer.start()
+
+    def _stop_update_animation(self):
+        self._blink_timer.stop()
+        self._fill_timer.stop()
+        self.update_progress.setVisible(False)
+        self.update_progress.setValue(0)
+
     def _install_update(self):
         """تنزيل الإصدار الجديد وتثبيته في نفس مجلد البرنامج مع حفظ البيانات."""
         import os
@@ -670,15 +733,11 @@ class CloudSettingsPage(QWidget):
         shutil.rmtree(source, ignore_errors=True)
 
         def progress(done, total):
-            if total:
-                self.update_status_lbl.setText(
-                    f"جارٍ تنزيل التحديث... {done * 100 // total}%")
-            else:
-                self.update_status_lbl.setText("جارٍ تنزيل التحديث...")
+            # النص والشريط يديرهما المؤقت، نكتفي بتحديث الواجهة هنا
             QApplication.processEvents()
 
         try:
-            self.update_status_lbl.setText("جارٍ تنزيل التحديث...")
+            self._start_update_animation()
             QApplication.processEvents()
             from ui import update_checker
             update_checker.download(zip_url, str(zip_path), progress)
@@ -702,7 +761,9 @@ class CloudSettingsPage(QWidget):
             QApplication.processEvents()
             QApplication.instance().quit()
         except Exception as exc:
-            self.update_status_lbl.setText(f"فشل التحديث: {exc}")
+            QMessageBox.warning(self, "تنبيه", f"فشل التحديث: {exc}")
+        finally:
+            self._stop_update_animation()
 
     def _update_logo_preview(self):
         path = self.logo_path_edit.text().strip()
