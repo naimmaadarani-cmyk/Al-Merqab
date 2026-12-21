@@ -782,7 +782,7 @@ class MainWindow(QMainWindow):
         # زر رفع التغييرات إلى السحابة — يظهر مفعّلًا عند الحاجة فقط
         self.upload_btn = QPushButton("☁️ رفع")
         self.upload_btn.setObjectName("UploadBtn")
-        self.upload_btn.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self.upload_btn.setFixedSize(160, 60)
         self.upload_btn.setEnabled(False)
         self.upload_btn.setCursor(Qt.PointingHandCursor)
         self.upload_btn.setToolTip("لا توجد تغييرات تحتاج رفعًا")
