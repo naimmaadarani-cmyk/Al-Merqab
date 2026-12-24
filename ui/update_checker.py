@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-REPO = "naimmaadarani-cmyk/jozoor"
+REPO = "naimmaadarani-cmyk/Al-Merqab"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 RAW_VERSION_URL = (

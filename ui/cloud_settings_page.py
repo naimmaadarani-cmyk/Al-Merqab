@@ -719,7 +719,7 @@ class CloudSettingsPage(QWidget):
         try:
             from ui.update_checker import RELEASES_URL
         except Exception:
-            RELEASES_URL = "https://github.com/naimmaadarani-cmyk/jozoor/releases"
+            RELEASES_URL = "https://github.com/naimmaadarani-cmyk/Al-Merqab/releases"
         self.latest_update_url = result.get("url") or RELEASES_URL
         self.latest_zip_url = result.get("zip_url") or ""
         if result.get("newer"):
@@ -737,7 +737,7 @@ class CloudSettingsPage(QWidget):
     def _open_update_page(self):
         import webbrowser
         url = getattr(self, "latest_update_url", None) or (
-            "https://github.com/naimmaadarani-cmyk/jozoor/releases")
+            "https://github.com/naimmaadarani-cmyk/Al-Merqab/releases")
         webbrowser.open(url)
 
     def _tick_update_blink(self):
@@ -777,8 +777,8 @@ class CloudSettingsPage(QWidget):
             self.update_status_lbl.setText("ملف مساعد التحديث غير موجود.")
             return
         temp = Path(tempfile.gettempdir())
-        zip_path = temp / "jozoor_update_latest.zip"
-        source = temp / "jozoor_update_source"
+        zip_path = temp / "almerqab_update_latest.zip"
+        source = temp / "almerqab_update_source"
         shutil.rmtree(source, ignore_errors=True)
 
         def progress(done, total):
