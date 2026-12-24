@@ -166,6 +166,30 @@ def apply(app, name=None):
     except Exception as e:
         print(f"[theme_manager] خطأ في تحديث COLORS: {e}")
 
+    # أزرار نوافذ الرسائل (Yes/No...) ترث القاعدة العامة QPushButton
+    # التي تجعل النص أبيض، فتصبح غير مقروءة على خلفية فاتحة.
+    # نضيف قاعدة خاصة بها في كل الثيمات، ونزيل النسخة القديمة عند كل تبديل.
+    try:
+        marker = "/* Al-Merqab messagebox buttons */"
+        base_qss = app.styleSheet() or ""
+        if marker in base_qss:
+            base_qss = base_qss.split(marker, 1)[0]
+        app.setStyleSheet(base_qss + marker + f"""
+QMessageBox QPushButton, QDialogButtonBox QPushButton {{
+    background-color: {COLORS.get('card', '#FFFFFF')};
+    color: {COLORS.get('text', '#1E2A3A')};
+    border: 1px solid {COLORS.get('border', '#E2E8F0')};
+    border-radius: 6px;
+    padding: 5px 16px;
+    font-weight: bold;
+}}
+QMessageBox QPushButton:hover, QDialogButtonBox QPushButton:hover {{
+    background-color: {COLORS.get('primary_light', COLORS.get('card', '#FFFFFF'))};
+}}
+""")
+    except Exception as e:
+        print(f"[theme_manager] messagebox buttons: {e}")
+
     try:
         PREF_PATH.write_text(json.dumps({"theme": name}), encoding="utf-8")
     except Exception:

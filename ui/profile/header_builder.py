@@ -89,7 +89,7 @@ def build_header(dialog, data, barcode_widget=None):
     logo.setAlignment(Qt.AlignCenter)
     band_hl.addWidget(logo)
 
-    org_name = QLabel("جذور")
+    org_name = QLabel("المِرقاب")
     org_name.setObjectName("ProfileOrgName")
     band_hl.addWidget(org_name)
     band_hl.addStretch()

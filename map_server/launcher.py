@@ -29,6 +29,7 @@
 
 import os
 import sys
+import signal
 import socket
 import subprocess
 import time
@@ -103,6 +104,10 @@ class MapServerLauncher:
         self.host = host
         self.port = port
         self.proc: subprocess.Popen | None = None
+        # PID of a pre-existing server started by a previous session that we adopt
+        self._adopted_pid: int | None = None
+        # Actual uvicorn PID (may differ from proc.pid: Windows venv redirector)
+        self._server_pid: int | None = None
 
     # ========================================================
     #  خصائص مساعدة
@@ -120,6 +125,74 @@ class MapServerLauncher:
     def is_running(self) -> bool:
         """هل العملية الفرعية الحالية لا تزال تعمل؟"""
         return self.proc is not None and self.proc.poll() is None
+
+    # ========================================================
+    #  إدارة عملية موجودة مسبقًا على المنفذ
+    # ========================================================
+    def _listening_pids(self):
+        """كل الـ PID التي تستمع على host:port (قد يكون أكثر من عملية)."""
+        pids = set()
+        try:
+            import psutil
+            for conn in psutil.net_connections(kind="tcp"):
+                laddr = getattr(conn, "laddr", None)
+                if (laddr and laddr.port == self.port
+                        and conn.status == psutil.CONN_LISTEN and conn.pid):
+                    pids.add(int(conn.pid))
+        except Exception:
+            pass
+        if sys.platform == "win32":
+            try:
+                output = subprocess.check_output(
+                    ["netstat", "-ano", "-p", "tcp"],
+                    text=True, errors="ignore", timeout=3)
+                needle = f"{self.host}:{self.port}"
+                for line in output.splitlines():
+                    parts = line.split()
+                    if (len(parts) >= 5 and needle in parts[1]
+                            and parts[3].upper() == "LISTENING"):
+                        pids.add(int(parts[4]))
+            except Exception:
+                pass
+        return sorted(pids)
+
+    @staticmethod
+    def _pid_command(pid) -> str:
+        """سطر الأوامر لعملية، لمعرفة هل هي خادم الخريطة الخاص بنا."""
+        if sys.platform == "win32":
+            try:
+                return subprocess.check_output(
+                    ["powershell", "-NoProfile", "-Command",
+                     f'(Get-CimInstance Win32_Process -Filter '
+                     f'"ProcessId={pid}").CommandLine'],
+                    text=True, errors="ignore", timeout=4).strip()
+            except Exception:
+                return ""
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as handle:
+                return handle.read().replace(b"\0", b" ").decode(
+                    "utf-8", "ignore")
+        except Exception:
+            return ""
+
+    def _is_our_server(self, pid) -> bool:
+        command = self._pid_command(pid)
+        return "uvicorn" in command and "map_server.main:app" in command
+
+    def _terminate_pid(self, pid, force=False) -> None:
+        """إنهاء عملية بالـ PID (مع أبنائها على Windows)."""
+        try:
+            if sys.platform == "win32":
+                args = ["taskkill", "/PID", str(pid), "/T"]
+                if force:
+                    args.append("/F")
+                subprocess.run(
+                    args, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, timeout=5)
+            else:
+                os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
+        except Exception as exc:
+            print(f"[MapServerLauncher] ⚠️ إنهاء PID {pid}: {exc}")
 
     # ========================================================
     #  التشغيل
@@ -142,8 +215,18 @@ class MapServerLauncher:
         """
         # ─── الحالة 1: خادم يعمل مسبقًا على نفس المنفذ ───
         if is_port_open(self.host, self.port):
-            print(f"[MapServerLauncher] ✅ خادم موجود مسبقًا على "
-                  f"{self.host}:{self.port}")
+            own_pid = next(
+                (pid for pid in self._listening_pids()
+                 if self._is_our_server(pid)), None)
+            if own_pid:
+                # خادم يتيم من جلسة سابقة لنفس البرنامج → نتبنّاه لنوقفه عند الخروج
+                self._adopted_pid = own_pid
+                print(f"[MapServerLauncher] ✅ خادم سابق مُعتمد (PID {own_pid}) "
+                      f"على {self.host}:{self.port}")
+            else:
+                self._adopted_pid = None
+                print(f"[MapServerLauncher] ℹ️ المنفذ {self.host}:{self.port} "
+                      f"يستخدمه تطبيق آخر — لن يتم إيقافه.")
             return True
 
         # ─── الحالة 2: عمليتنا الفرعية تعمل بالفعل ───
@@ -212,6 +295,9 @@ class MapServerLauncher:
             # فحص جاهزية المنفذ
             if is_port_open(self.host, self.port, timeout=0.3):
                 elapsed = time.time() - (deadline - wait_seconds)
+                self._server_pid = next(
+                    (pid for pid in self._listening_pids()
+                     if self._is_our_server(pid)), None)
                 print(f"[MapServerLauncher] ✅ الخادم جاهز بعد "
                       f"{elapsed:.2f}s → {self.url}")
                 return True
@@ -236,31 +322,72 @@ class MapServerLauncher:
             2) انتظار STOP_TIMEOUT ثوانٍ
             3) إذا لم تنتهِ: kill() — إنهاء قسري
         """
-        if self.proc is None:
-            return
+        targets = {
+            pid for pid in (self._server_pid, self._adopted_pid)
+            if pid
+        }
+        targets.update(
+            pid for pid in self._listening_pids() if self._is_our_server(pid))
+        if self.proc is not None and getattr(self.proc, "pid", None):
+            targets.add(self.proc.pid)
 
-        if self.proc.poll() is not None:
-            # انتهت مسبقًا
-            self.proc = None
-            return
-
-        print("[MapServerLauncher] 🛑 إيقاف الخادم...")
-        try:
-            self.proc.terminate()
-            try:
-                self.proc.wait(timeout=self.STOP_TIMEOUT)
-                print("[MapServerLauncher] ✅ تم الإيقاف اللطيف")
-            except subprocess.TimeoutExpired:
-                print("[MapServerLauncher] ⚠️ لم يستجب — إنهاء قسري")
-                self.proc.kill()
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                self.proc = None
+            else:
+                print("[MapServerLauncher] 🛑 إيقاف الخادم...")
                 try:
-                    self.proc.wait(timeout=2.0)
-                except Exception:
-                    pass
-        except Exception as e:
-            print(f"[MapServerLauncher] ⚠️ خطأ أثناء الإيقاف: {e}")
-        finally:
-            self.proc = None
+                    self.proc.terminate()
+                    try:
+                        self.proc.wait(timeout=self.STOP_TIMEOUT)
+                        print("[MapServerLauncher] ✅ تم الإيقاف اللطيف")
+                    except subprocess.TimeoutExpired:
+                        print("[MapServerLauncher] ⚠️ لم يستجب — إنهاء قسري")
+                        self.proc.kill()
+                        try:
+                            self.proc.wait(timeout=2.0)
+                        except Exception:
+                            pass
+                except Exception as e:
+                    print(f"[MapServerLauncher] ⚠️ خطأ أثناء الإيقاف: {e}")
+                finally:
+                    self.proc = None
+        elif self._adopted_pid:
+            print(f"[MapServerLauncher] 🛑 إيقاف خادم سابق "
+                  f"(PID {self._adopted_pid})...")
+            self._terminate_pid(self._adopted_pid, force=False)
+
+        if not targets and self.proc is None and not self._adopted_pid:
+            return
+
+        def wait_closed(seconds):
+            deadline = time.time() + seconds
+            while time.time() < deadline:
+                if not is_port_open(self.host, self.port):
+                    return True
+                time.sleep(0.15)
+            return False
+
+        closed = wait_closed(2.5)
+        if not closed:
+            # Windows: قد يكون مُشغّل venv هو الأب والخادم الحقيقي ابنًا،
+            # لذا نستهدف PID الاستماع الفعلي قبل أي شيء آخر.
+            for pid in sorted(targets):
+                if self._is_our_server(pid):
+                    self._terminate_pid(pid, force=True)
+            closed = wait_closed(2.0)
+        if not closed:
+            for pid in sorted(targets):
+                self._terminate_pid(pid, force=True)  # /T يقتل الأبناء أيضًا
+            closed = wait_closed(2.0)
+
+        self._server_pid = None
+        self._adopted_pid = None
+        if closed:
+            print("[MapServerLauncher] ✅ المنفذ مغلق.")
+        else:
+            print(f"[MapServerLauncher] ⚠️ المنفذ {self.host}:{self.port} "
+                  f"ما زال مفتوحًا — أغلق العملية يدويًا إن لزم.")
 
     # ========================================================
     #  دعم Context Manager (اختياري)

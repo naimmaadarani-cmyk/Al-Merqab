@@ -37,7 +37,7 @@ APP_SETTINGS_PATH = Path(__file__).resolve().parent.parent / "app_settings.json"
 def load_app_settings() -> dict:
     """اسم البرنامج ومسار الشعار المحفوظان داخل ملفات المشروع."""
     data = {
-        "app_name": "🌳 جذور",
+        "app_name": "🌳 المِرقاب",
         "titlebar_title": "",
         "header_title": "",
         "login_subtitle": "🌳منصة لإدارة البيانات والعلاقات والفعاليات🌳",
@@ -471,23 +471,44 @@ class CloudSettingsPage(QWidget):
         apply_local_style(self.tabs, f"""
             QTabWidget::pane {{
                 border: 1px solid {COLORS['border']};
-                border-radius: 8px;
+                border-radius: 10px;
                 background: {COLORS['card']};
+                margin-top: 2px;
             }}
+            QTabBar {{ qproperty-drawBase: 0; }}
             QTabBar::tab {{
-                background: {COLORS['bg']}; color: {COLORS['text']};
-                padding: 8px 18px; font-weight: bold;
+                background: transparent;
+                color: {COLORS['text']};
+                padding: 10px 26px;
+                margin: 6px 4px;
+                font-family: "{FONT_FAMILY}";
+                font-size: {fs(12)}px;
+                font-weight: bold;
+                border: 1px solid {COLORS['border']};
+                border-radius: 24px;
             }}
             QTabBar::tab:selected {{
-                background: {COLORS['primary']}; color: #FFFFFF;
+                background: {COLORS['primary']};
+                color: #FFFFFF;
+                border: 1px solid {COLORS['primary']};
+            }}
+            QTabBar::tab:!selected:hover {{
+                background: {COLORS['primary_light']};
+                color: {COLORS['primary']};
             }}
         """)
         cloud_tab = QWidget()
         cloud_layout = QVBoxLayout(cloud_tab)
         cloud_layout.setContentsMargins(0, 0, 0, 0)
         cloud_layout.addWidget(scroll)
-        self.tabs.addTab(cloud_tab, "☁️ السحابة")
-        self.tabs.addTab(self._build_program_tab(), "🖥️ البرنامج")
+        self.tabs.addTab(cloud_tab, "☁️ إعدادات السحابة")
+        self.tabs.addTab(self._build_program_tab(), "🖥️ إعدادات البرنامج")
+        try:
+            from ui.accounts_page import AccountsPage
+            owner = getattr(self.window(), "username", "") or ""
+            self.tabs.addTab(AccountsPage(owner, self), "👤 الحسابات")
+        except Exception as exc:
+            print(f"[cloud_settings] Accounts tab unavailable: {exc}")
         outer.addWidget(self.tabs)
 
     # --------------------------------------------------------

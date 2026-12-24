@@ -21,11 +21,12 @@
 
 import socket
 import time
+from pathlib import Path
 
 from PyQt5.QtCore import (
-    Qt, QTimer, QObject, pyqtSlot, pyqtSignal, QThread,
+    Qt, QTimer, QObject, pyqtSlot, pyqtSignal, QThread, QSize,
 )
-from PyQt5.QtGui import QColor, QPainter, QPen
+from PyQt5.QtGui import QColor, QPainter, QPen, QMovie
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QFrame, QProgressBar,
@@ -33,6 +34,8 @@ from PyQt5.QtWidgets import (
 )
 
 from .main_window_utils import COLORS, FONT_FAMILY, fs, apply_local_style
+
+WAIT_GIF_PATH = Path(__file__).resolve().parent / "w_s.gif"
 
 
 # ============================================================
@@ -90,7 +93,7 @@ class LoadingOverlay(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setStyleSheet("background: rgba(15, 23, 42, 200);")
+        self.setStyleSheet("background: transparent;")
         self.setVisible(False)
         self._symbol_idx = 0
         self._symbols = ["⏳", "⌛"]
@@ -104,35 +107,51 @@ class LoadingOverlay(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setAlignment(Qt.AlignCenter)
-        layout.setSpacing(16)
-        layout.setContentsMargins(60, 60, 60, 60)
+        layout.setContentsMargins(40, 40, 40, 40)
 
-        # 1) السبينر
-        self._spinner_label = QLabel("⏳")
-        self._spinner_label.setAlignment(Qt.AlignCenter)
-        self._spinner_label.setStyleSheet("""
-            font-size: 80px; color: #34D399;
-            background: transparent; border: none;
-        """)
-        layout.addWidget(self._spinner_label)
+        self._box = QFrame()
+        self._box.setObjectName("WaitBox")
+        self._box.setMinimumSize(760, 480)
+        box_layout = QVBoxLayout(self._box)
+        box_layout.setAlignment(Qt.AlignCenter)
+        box_layout.setSpacing(14)
+        box_layout.setContentsMargins(30, 24, 30, 24)
 
-        # 2) الرسالة الرئيسية
+        # 1) الرسالة الرئيسية في أعلى المستطيل الأسود (فوق الصورة)
         self._msg_label = QLabel(self._message)
         self._msg_label.setAlignment(Qt.AlignCenter)
-        self._msg_label.setStyleSheet("""
+        self._msg_label.setStyleSheet(f"""
             font-family: "Segoe UI";
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
-            color: #34D399;
+            color: {COLORS.get('success', '#34D399')};
             background: transparent;
             border: none;
-            padding: 8px 28px;
+            padding: 6px 20px;
         """)
-        layout.addWidget(self._msg_label)
+        box_layout.addWidget(self._msg_label)
+
+        # 2) صورة الانتظار المتحركة (w_s.gif) — مع بديل إيموجي إن تعذّر تحميلها
+        self._movie = QMovie(str(WAIT_GIF_PATH))
+        self._gif_ok = bool(self._movie.isValid() and self._movie.frameCount())
+        self._spinner_label = QLabel()
+        self._spinner_label.setAlignment(Qt.AlignCenter)
+        if self._gif_ok:
+            self._movie.setScaledSize(QSize(360, 360))
+            self._spinner_label.setMovie(self._movie)
+            self._spinner_label.setStyleSheet(
+                "background: transparent; border: none;")
+        else:
+            self._spinner_label.setText("⏳")
+            self._spinner_label.setStyleSheet("""
+                font-size: 80px; color: #34D399;
+                background: transparent; border: none;
+            """)
+        box_layout.addWidget(self._spinner_label, alignment=Qt.AlignCenter)
 
         # 3) شريط التقدم
         self._progress_bar = QProgressBar()
-        self._progress_bar.setFixedWidth(520)
+        self._progress_bar.setFixedWidth(620)
         self._progress_bar.setFixedHeight(18)
         self._progress_bar.setTextVisible(False)
         self._progress_bar.setStyleSheet("""
@@ -148,7 +167,7 @@ class LoadingOverlay(QWidget):
             }
         """)
         self._progress_bar.setVisible(False)
-        layout.addWidget(self._progress_bar, alignment=Qt.AlignCenter)
+        box_layout.addWidget(self._progress_bar, alignment=Qt.AlignCenter)
 
         # 4) العدّاد (5 / 100)
         self._counter_label = QLabel("")
@@ -161,7 +180,7 @@ class LoadingOverlay(QWidget):
             background: transparent;
         """)
         self._counter_label.setVisible(False)
-        layout.addWidget(self._counter_label)
+        box_layout.addWidget(self._counter_label)
 
         # 5) العنصر الحالي
         self._current_item_label = QLabel("")
@@ -176,7 +195,7 @@ class LoadingOverlay(QWidget):
             min-width: 400px;
         """)
         self._current_item_label.setVisible(False)
-        layout.addWidget(self._current_item_label)
+        box_layout.addWidget(self._current_item_label)
 
         # 6) آخر 3 عناصر
         self._recent_items = QLabel("")
@@ -189,10 +208,37 @@ class LoadingOverlay(QWidget):
             padding: 4px;
         """)
         self._recent_items.setVisible(False)
-        layout.addWidget(self._recent_items)
+        box_layout.addWidget(self._recent_items)
+
+        layout.addWidget(self._box, alignment=Qt.AlignCenter)
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
+        self._apply_box_border()
+
+    def _apply_box_border(self):
+        """خافة المستطيل تتبع لون الثيم النشط (فاتح/داكن/أزرق/مخصص)."""
+        try:
+            from ui import theme_manager
+            current_theme = theme_manager.current()
+        except Exception:
+            current_theme = "light"
+        if current_theme in ("light", "dark"):
+            accent = (COLORS.get("editor_sidebar_color")
+                      or COLORS.get("success", "#10B981"))
+        elif current_theme == "corporate":
+            accent = COLORS.get("primary", "#2563EB")
+        else:
+            accent = (COLORS.get("sidebar_bg")
+                      or COLORS.get("editor_sidebar_color")
+                      or COLORS.get("primary", "#10B981"))
+        apply_local_style(self._box, f"""
+            QFrame#WaitBox {{
+                background-color: #000000;
+                border: 2px solid {accent};
+                border-radius: 16px;
+            }}
+        """)
 
     def _animate(self):
         self._symbol_idx = (self._symbol_idx + 1) % len(self._symbols)
@@ -202,6 +248,7 @@ class LoadingOverlay(QWidget):
         """يبدأ العرض. إذا total > 0 يُظهر شريط التقدم."""
         self._message = message
         self._msg_label.setText(message)
+        self._apply_box_border()
         self._total = total
         self._current = 0
         self._recent = []
@@ -227,7 +274,10 @@ class LoadingOverlay(QWidget):
         self.raise_()
         self.show()
         self.setFocus()
-        self._timer.start(280)
+        if self._gif_ok:
+            self._movie.start()
+        else:
+            self._timer.start(280)
         QApplication.processEvents()
 
     def update_progress(self, current, total, current_name=""):
@@ -259,11 +309,13 @@ class LoadingOverlay(QWidget):
 
     def stop(self):
         self._timer.stop()
+        if self._gif_ok:
+            self._movie.stop()
         self.hide()
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(15, 23, 42, 170))
+        painter.fillRect(self.rect(), QColor(0, 0, 0, 191))
         super().paintEvent(event)
 
 

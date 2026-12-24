@@ -153,7 +153,7 @@ except Exception:
 def main():
     log("")
     log("=" * 60)
-    log("  Jozoor — Full Diagnostics")
+    log("  Al-Merqab — Full Diagnostics")
     log("=" * 60)
 
     # HiDPI
@@ -163,7 +163,7 @@ def main():
     log("STEP 4: Creating QApplication...")
     app = QApplication(sys.argv)
     app.setLayoutDirection(Qt.RightToLeft)
-    app.setApplicationName("Jozoor")
+    app.setApplicationName("Al-Merqab")
     app.setStyle("Fusion")
 
     # ─── نسخة واحدة فقط من التطبيق ───
@@ -436,6 +436,13 @@ def main():
         sys.exit(1)
 
     window.destroyed.connect(app.quit)
+    try:
+        import atexit
+        app.aboutToQuit.connect(window._stop_map_server)
+        atexit.register(window._stop_map_server)
+        log("       [OK] map server cleanup hooks registered")
+    except Exception as e:
+        log(f"       [WARN] map server cleanup hook: {e}")
 
     log("")
     log("=" * 60)

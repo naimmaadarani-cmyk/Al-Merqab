@@ -97,7 +97,7 @@ class ThemeEditorDialog(QDialog):
         except Exception:
             pass
 
-        self.setWindowTitle("🎨 محرر الثيمات - جذور")
+        self.setWindowTitle("🎨 محرر الثيمات - المِرقاب")
         self.setLayoutDirection(Qt.RightToLeft)
         self.setMinimumSize(1000, 700)
         self.resize(1150, 820)

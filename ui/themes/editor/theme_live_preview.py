@@ -48,7 +48,7 @@ class ThemeLivePreview(QFrame):
         lbl_logo.setStyleSheet("font-size: 20px; background: transparent;")
         tb_layout.addWidget(lbl_logo)
         
-        lbl_title = QLabel("جذور")
+        lbl_title = QLabel("المِرقاب")
         lbl_title.setObjectName("BarTitle")
         lbl_title.setStyleSheet("font-size: 14px; font-weight: bold;")
         tb_layout.addWidget(lbl_title)

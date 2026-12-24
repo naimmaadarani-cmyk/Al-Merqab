@@ -104,6 +104,7 @@ except ImportError as e:
 #  4) استيرادات الخدمات (services)
 # ═══════════════════════════════════════════════════════════
 from services.person_service import person_service
+from services import account_permissions as ap
 from services.family_service import family_service
 from services.relationship_service import relationship_service
 from services.event_service import event_service
@@ -255,7 +256,12 @@ class MainWindow(QMainWindow):
         self.role = role
         self.full_name = full_name or username or "مستخدم"
 
-        self.setWindowTitle("🌳 جذور")
+        # صلاحيات الحساب المخصّصة (الصفحات الظاهرة + القراءة فقط)
+        self.account_perms = ap.get_permissions(username)
+        self.allowed_pages = set(self.account_perms.get("allowed_pages") or ap.ALL_PAGES)
+        self.read_only = bool(self.account_perms.get("read_only"))
+
+        self.setWindowTitle("🌳 المِرقاب")
         self.setWindowFlags(Qt.FramelessWindowHint)
         self.resize(1350, 850)
         self.setMinimumSize(1100, 700)
@@ -296,12 +302,13 @@ class MainWindow(QMainWindow):
         )
 
         self._build_ui()
+        self._apply_account_restrictions()
 
         # 🆕 إنشاء طبقة التحميل (بعد build_ui)
         self._loading_overlay = LoadingOverlay(self)
         self._loading_overlay.setVisible(False)
 
-        self.switch_page("persons")
+        self.switch_page("persons", fallback=True)
 
         self._setup_batch_delete()
 
@@ -660,7 +667,7 @@ class MainWindow(QMainWindow):
             )
         layout.addWidget(logo)
 
-        title = QLabel("جذور")
+        title = QLabel("المِرقاب")
         self.titlebar_title = title
         title.setObjectName("BarTitle")
         title.setStyleSheet(f"""
@@ -1114,10 +1121,11 @@ class MainWindow(QMainWindow):
             tooltip="اختر شخصًا ثم افتح نافذة إدارة علاقاته",
             tooltip_if_disabled="⚠️ يتطلب وجود ui/relations_dialog.py",
         )
+        self.relations_sidebar_btn.setProperty("requires_page", "relations")
 
         c = add_section("section_map", "🗺️", "الخريطة")
         add_sub_page(c, "map", "🗺️", "خريطة العناوين")
-        add_sub_action(
+        locate_btn = add_sub_action(
             c, "🌐", "تحديد موقع",
             self.open_external_map,
             enabled=HAS_MAP_SERVER,
@@ -1127,6 +1135,7 @@ class MainWindow(QMainWindow):
                 "تأكد من إنشاء: map_server/launcher.py"
             ),
         )
+        locate_btn.setProperty("requires_page", "locate_map")
 
         c = add_section("section_ops", "⚙️", "إدارة العمليات")
         add_sub_page(c, "events", "📅", "الفعاليات")
@@ -1143,7 +1152,7 @@ class MainWindow(QMainWindow):
 
         c = add_section("section_reports", "📋", "التقارير والتحليلات")
         add_sub_page(c, "reports", "📋", "التقارير")
-        add_sub_action(
+        report_builder_btn = add_sub_action(
             c, "📇", "منشئ التقارير",
             self.open_report_builder,
             enabled=HAS_REPORT_BUILDER,
@@ -1152,23 +1161,26 @@ class MainWindow(QMainWindow):
                 "تأكد من إضافته إلى المشروع."
             ),
         )
+        report_builder_btn.setProperty("requires_page", "report_builder")
         add_sub_page(c, "charts", "📉", "الرسوم البيانية")
         add_sub_page(c, "stats",  "📊", "الإحصاءات")
 
         add_divider()
 
-        add_action(
+        batch_btn = add_action(
             "✏️", "تعديل جماعي",
             self.batch_edit_persons,
         )
+        batch_btn.setProperty("requires_page", "batch_edit")
 
-        add_action(
+        fields_btn = add_action(
             "🧩", "حقول إضافية",
             self.open_custom_fields_manager,
             enabled=HAS_CUSTOM_FIELDS,
             tooltip="إضافة / تعديل / حذف أعمدة مخصصة تظهر في وضع ايكسل",
             tooltip_if_disabled="يتطلب وجود services/custom_field_service.py",
         )
+        fields_btn.setProperty("requires_page", "custom_fields")
 
         layout.addStretch()
 
@@ -1248,6 +1260,84 @@ class MainWindow(QMainWindow):
                 self.sidebar.setMaximumWidth(self._sidebar_expanded_width)
         except Exception:
             self._sidebar_expanded_width = SIDEBAR_EXPANDED_WIDTH
+
+    def _apply_account_restrictions(self):
+        """إخفاء الصفحات غير المسموحة وتعطيل التعديل للحسابات للقراءة فقط."""
+        allowed = set(getattr(self, "allowed_pages", None) or ap.ALL_KEYS)
+        # لا نُقفل صفحة الإعدادات على المدير أبدًا كي لا يُحبس خارج الصلاحيات
+        if self.role == "admin" or self.username == "admin":
+            allowed.add("cloud_settings")
+        for key, btn in getattr(self, "_nav_buttons", {}).items():
+            btn.setVisible(key in allowed)
+
+        # إخفاء الإجراءات الإضافية غير المسموحة بمفاتيحها المستقلة
+        for btn in getattr(self, "_quick_buttons", []):
+            required = btn.property("requires_page")
+            if required and required not in allowed:
+                btn.setVisible(False)
+
+        # إخفاء الأقسام التي لم يبقَ لها أي عنصر مسموح، مع الإبقاء
+        # على الأقسام المسموحة مطوية كما كانت (لا نفتحها تلقائيًا)
+        for key, container in getattr(self, "_section_containers", {}).items():
+            keys_in_section = [
+                k for k, b in getattr(self, "_nav_buttons", {}).items()
+                if b.parentWidget() is container
+            ]
+            keys_in_section += [
+                b.property("requires_page")
+                for b in getattr(self, "_quick_buttons", [])
+                if b.parentWidget() is container and b.property("requires_page")
+            ]
+            has_pages = any(k in allowed for k in keys_in_section)
+            header = getattr(self, "_section_headers", {}).get(key)
+            if has_pages:
+                if header is not None:
+                    header.setVisible(True)
+            else:
+                container.setVisible(False)
+                if header is not None:
+                    header.setVisible(False)
+
+        if "cloud_settings" not in allowed:
+            try:
+                self.cloud_btn.setVisible(False)
+            except Exception:
+                pass
+            try:
+                self.act_cloud.setVisible(False)
+            except Exception:
+                pass
+
+        if getattr(self, "read_only", False):
+            for btn in getattr(self, "_quick_buttons", []):
+                btn.setEnabled(False)
+                btn.setToolTip("🔒 هذا الحساب للقراءة فقط")
+            try:
+                self.upload_btn.setVisible(False)
+            except Exception:
+                pass
+            badge = getattr(self, "role_badge", None)
+            if badge is not None and "قراءة فقط" not in badge.text():
+                badge.setText(badge.text() + " · قراءة فقط")
+
+    def _apply_page_read_only(self, index):
+        """تعطيل أزرار الإضافة/التعديل/الحذف داخل الصفحة لحسابات القراءة فقط."""
+        if self.role == "admin" or self.username == "admin":
+            return
+        if not getattr(self, "read_only", False):
+            return
+        page = self.stack.widget(index)
+        if page is None:
+            return
+        words = ("إضافة", "تعديل", "حذف", "مسح", "حفظ", "رفع", "استيراد",
+                 "إنشاء", "تغيير", "تفعيل", "تعطيل", "تعديل جماعي",
+                 "➕", "✏️", "🗑️", "💾")
+        for btn in page.findChildren(QPushButton):
+            text = btn.text() or ""
+            if any(word in text for word in words):
+                btn.setEnabled(False)
+                if not btn.toolTip():
+                    btn.setToolTip("🔒 هذا الحساب للقراءة فقط")
 
     def _apply_sidebar_style(self):
         """أنماط القائمة الجانبية: خضراء في الفاتح، عامة في الداكن."""
@@ -1599,7 +1689,7 @@ class MainWindow(QMainWindow):
 
         txt_col = QVBoxLayout()
         txt_col.setSpacing(4)
-        t1 = QLabel("جذور")
+        t1 = QLabel("المِرقاب")
         self.logo_title = t1
         t1.setStyleSheet(f"""
             color: {COLORS['sidebar']};
@@ -1826,9 +1916,22 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.stack, 1)
         return content
 
-    def switch_page(self, key):
+    def switch_page(self, key, fallback=False):
         if hasattr(self, 'welcome_overlay'):
             self.welcome_overlay.dismiss_initial()
+
+        allowed = getattr(self, 'allowed_pages', None)
+        if allowed:
+            allowed = set(allowed)
+            if self.role == "admin" or self.username == "admin":
+                allowed.add("cloud_settings")
+            if key not in allowed:
+                if not fallback:
+                    return  # الصفحة غير مسموحة: لا نفتح أي صفحة أخرى
+                key = next(
+                    (k for k in ("persons", "families", "stats") if k in allowed),
+                    next(iter(allowed)),
+                )
 
         index = {
             "persons":  0, "families": 1, "groups": 2, "roles": 3,
@@ -1840,6 +1943,7 @@ class MainWindow(QMainWindow):
             "family_map3d": 15,
         }[key]
         self.stack.setCurrentIndex(index)
+        self._apply_page_read_only(index)
         self._current_page = key
 
         titles = {
@@ -1970,13 +2074,19 @@ class MainWindow(QMainWindow):
         except Exception as e:
             print(f"[main_window.closeEvent] network monitor: {e}")
 
+        self._stop_map_server()
+        super().closeEvent(event)
+        # البرنامج لا يخرج تلقائيًا (setQuitOnLastWindowClosed=False)،
+        # لذا نطلب الخروج صراحةً كي تُطلق aboutToQuit ويُغلق الخادم.
+        QApplication.quit()
+
+    def _stop_map_server(self):
+        """إيقاف خادم الخريطة بأمان، سواء أنشأه البرنامج أو تبنّاه."""
         try:
-            if self._map_launcher is not None:
+            if getattr(self, "_map_launcher", None) is not None:
                 self._map_launcher.stop()
         except Exception as e:
-            print(f"[main_window.closeEvent] map server: {e}")
-
-        super().closeEvent(event)
+            print(f"[main_window._stop_map_server] {e}")
     # ============================================================
     # العلاقات والفريق العامل
     # ============================================================

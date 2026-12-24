@@ -220,7 +220,7 @@ class LoginWindow(QDialog):
             )
 
         # ═══ العنوان — أخضر داكن ═══
-        title = QLabel("جذور", self.main_frame)
+        title = QLabel("المِرقاب", self.main_frame)
         title.setGeometry(0, 220, 430, 50)
         title.setAlignment(Qt.AlignCenter)
         _fixed_style(title, f"""

@@ -44,7 +44,7 @@ def check() -> dict:
     """
     current = current_version()
     request = urllib.request.Request(API_URL, headers={
-        "User-Agent": "Jozoor-Updater",
+        "User-Agent": "Al-Merqab-Updater",
         "Accept": "application/vnd.github+json",
     })
     try:
@@ -82,7 +82,7 @@ def check() -> dict:
 def download(zip_url, target_path, on_progress=None):
     """تنزيل ملف الإصدار المضغوط مع إمكانية تحديث شريط/حالة التقدم."""
     request = urllib.request.Request(zip_url, headers={
-        "User-Agent": "Jozoor-Updater",
+        "User-Agent": "Al-Merqab-Updater",
     })
     with urllib.request.urlopen(request, timeout=90) as response:
         total = int(response.headers.get("Content-Length") or 0)

@@ -94,16 +94,46 @@ class UserService:
             (self.hash_password(new_password), user_id),
         )
 
+    @staticmethod
+    def _is_cloud_admin(user) -> bool:
+        """الحساب الوحيد المسمّى admin الموجود في السحابة."""
+        return bool(user and str(user.get("username") or "").strip().lower() == "admin")
+
+    def _guard_admin(self, user_id: int, action: str):
+        if self._is_cloud_admin(self.get(user_id)):
+            raise ValueError(f"حساب المدير العام admin محمي ولا يمكن {action}")
+
+    def update_profile(self, user_id: int, username: str,
+                       full_name: str = ""):
+        """تحديث اسم المستخدم والاسم الكامل لأي حساب (للمدير)."""
+        username = (username or "").strip()
+        if not username:
+            raise ValueError("اسم المستخدم مطلوب")
+        if username.lower() != "admin":
+            self._guard_admin(user_id, "تغيير اسمه")
+        existing = self.get_by_username(username)
+        if existing and existing["id"] != user_id:
+            raise ValueError(f"اسم المستخدم '{username}' موجود بالفعل")
+        db.execute(
+            "UPDATE users SET username=?, full_name=? WHERE id=?",
+            (username, full_name or None, user_id),
+        )
+
     def set_active(self, user_id: int, active: bool):
+        if not active:
+            self._guard_admin(user_id, "تعطيله")
         db.execute(
             "UPDATE users SET is_active=? WHERE id=?",
             (1 if active else 0, user_id),
         )
 
     def set_role(self, user_id: int, role: str):
+        if role != "admin":
+            self._guard_admin(user_id, "تغيير دوره")
         db.execute("UPDATE users SET role=? WHERE id=?", (role, user_id))
 
     def delete(self, user_id: int):
+        self._guard_admin(user_id, "حذفه")
         db.execute("DELETE FROM users WHERE id=?", (user_id,))
 
     # ========================================================

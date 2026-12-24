@@ -11,6 +11,7 @@ cloud_config.json
 app_settings.json
 theme_pref.json
 family_map_settings.json
+account_permissions.json
 .env
 *.env
 

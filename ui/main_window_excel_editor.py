@@ -622,7 +622,7 @@ class PersonExcelEditorDialog(QDialog):
 
         txt_col = QVBoxLayout()
         txt_col.setSpacing(4)
-        t1 = QLabel("جذور")
+        t1 = QLabel("المِرقاب")
         t1.setStyleSheet(f"""
             color: {self.CLR_HEADER};
             background: transparent;

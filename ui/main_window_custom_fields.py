@@ -697,7 +697,7 @@ class CustomFieldsManagerDialog(QDialog):
         txt_col.setSpacing(4)
         txt_col.setContentsMargins(0, 0, 0, 0)
 
-        t1 = QLabel("جذور")
+        t1 = QLabel("المِرقاب")
         t1.setStyleSheet(f"""
             color: {COLORS['sidebar']};
             background: transparent;

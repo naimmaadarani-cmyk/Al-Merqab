@@ -9,7 +9,7 @@ start "" "venv\Scripts\pythonw.exe" "main.pyw"
 exit /b 0
 
 :setup
-echo [Jozoor 1.3.10] First run: creating venv and installing requirements...
+echo [Al-Merqab 1.0.0] First run: creating venv and installing requirements...
 python -m venv venv
 if errorlevel 1 goto :err
 venv\Scripts\python.exe -m pip install --upgrade pip
@@ -21,6 +21,6 @@ goto :start
 
 :err
 echo.
-echo [Jozoor] Setup failed. Install Python 3.9+ and run setup.bat manually.
+echo [Al-Merqab] Setup failed. Install Python 3.9+ and run setup.bat manually.
 pause
 exit /b 1
